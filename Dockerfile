@@ -17,7 +17,7 @@ FROM node:22-alpine
 RUN apk add --no-cache tzdata
 ENV NODE_ENV=production \
     TZ=Europe/Istanbul \
-    PORT=3000
+    PORT=3100
 WORKDIR /app/apps/server
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./package.json
@@ -26,7 +26,7 @@ COPY --from=build /app/apps/server/drizzle ./drizzle
 COPY --from=build /app/apps/web/dist /app/apps/web/dist
 RUN mkdir -p cache logs && chown -R node:node /app
 USER node
-EXPOSE 3000
+EXPOSE 3100
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT}/readyz" >/dev/null || exit 1
 CMD ["node", "dist/index.js"]

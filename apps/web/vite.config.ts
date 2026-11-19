@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
-const server = `http://localhost:${process.env.PORT ?? 3000}`;
+const server = `http://localhost:${process.env.PORT ?? 3100}`;
 
 /** In dev, /o/<token> is served by the overlay entry (in production the server does this). */
 const overlayRoute: Plugin = {

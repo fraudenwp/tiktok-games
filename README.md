@@ -55,7 +55,7 @@ Gerekenler: Node 20.12+ (öneri 22), pnpm 10+, Docker.
 pnpm install
 cp .env.example .env
 docker compose -f docker-compose.dev.yml up -d   # sadece PostgreSQL (localhost:5433)
-pnpm dev                                         # server :3000 + Vite :5173
+pnpm dev                                         # server :3100 + Vite :5173
 ```
 
 - Panel: http://localhost:5173. Giriş bilgileri `.env` dosyasındaki `ADMIN_EMAIL` / `ADMIN_PASSWORD` (varsayılan `admin@example.com` / `admin123`).
@@ -87,8 +87,8 @@ Komutlar:
 |---|---|---|
 | `DATABASE_URL` | `postgres://canli:canli@localhost:5433/canli` | PostgreSQL bağlantısı |
 | `DATABASE_SSL` | `false` | `true` ise SSL ile bağlanır (sertifika doğrulaması yapılmaz, yönetilen DB'ler için) |
-| `PORT` | `3000` | HTTP portu |
-| `PUBLIC_BASE_URL` | `http://localhost:3000` | Panelde gösterilen overlay URL'lerinin kökü. `https://` ise cookie `Secure` olur |
+| `PORT` | `3100` | HTTP portu |
+| `PUBLIC_BASE_URL` | `http://localhost:3100` | Panelde gösterilen overlay URL'lerinin kökü. `https://` ise cookie `Secure` olur |
 | `SESSION_SECRET` | dev değeri | Oturum cookie imza anahtarı (en az 16 karakter). Production'da zorunlu |
 | `ADMIN_EMAIL` | `admin@example.com` | İlk admin. Yoksa açılışta oluşturulur |
 | `ADMIN_PASSWORD` | `admin123` | İlk admin şifresi. Production'da varsayılan değer reddedilir |
@@ -115,8 +115,8 @@ Veritabanı uygulamayla aynı compose'da değil, Dokploy'da ayrı bir servis ola
    ADMIN_EMAIL=...
    ADMIN_PASSWORD=<güçlü şifre>
    ```
-4. **Domains:** alan adını container portu **3000**'e yönlendirin (HTTPS açık).
-5. **Health check:** yol `/readyz`, port 3000. İmajda ayrıca `HEALTHCHECK` tanımlı.
+4. **Domains:** alan adını container portu **3100**'e yönlendirin (HTTPS açık).
+5. **Health check:** yol `/readyz`, port 3100. İmajda ayrıca `HEALTHCHECK` tanımlı.
 6. **Deploy.** Açılışta migration'lar otomatik uygulanır. Advisory lock sayesinde aynı anda iki instance migration'a girmez. İlk admin ENV'den oluşturulur.
 7. İsteğe bağlı: avatar önbelleği ve ham olay logları için `/app/apps/server/cache` ve `/app/apps/server/logs` dizinlerine volume bağlayın.
 

@@ -129,7 +129,7 @@ Socket.IO:
 - Snapshot her tick'te değil 10 Hz tam durum olarak gider; delta YAGNI (gerekirse sonra).
 - Avatar cache: Map tabanlı LRU (bellek) + `cache/avatars/` (disk). İzinli hostlar `*.tiktokcdn.com`, `*.tiktokcdn-us.com`, `*.tiktokcdn-eu.com`, `*.ibyteimg.com` — ham olay loglarından doğrulanıp gerekirse genişletilecek.
 - Overlay performansı: sprite'lar kullanıcı id'sine göre tekrar kullanılır (her snapshot'ta yeniden yaratılmaz), avatar dokuları cache'lenir, tribün kapasitesi sınırlı.
-- Dev: Vite (5173) `/api`, `/socket.io`, `/avatar`'ı server'a (3000) proxy'ler; `/o/*` → `overlay.html`. Prod: server, web build'ini statik servis eder, tek container.
+- Dev: Vite (5173) `/api`, `/socket.io`, `/avatar`'ı server'a (3100) proxy'ler; `/o/*` → `overlay.html`. Prod: server, web build'ini statik servis eder, tek container.
 - Server prod build: `tsup` ile tek bundle; dev'de `tsx watch`.
 - Docker: `node:22-alpine`, `TZ=Europe/Istanbul`, healthcheck `/readyz`.
 - `tiktok-live-connector@2.5.x`: olay adları ve alanlar kodlamaya başlarken `node_modules` tiplerinden doğrulanacak; tahminle alan adı yazılmayacak.
