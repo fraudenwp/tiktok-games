@@ -23,3 +23,11 @@ Simit Kapmaca:
   coin.mp3     altın simit
 
 Telifsiz ses kaynakları: freesound.org (CC0 filtresi), pixabay.com/sound-effects
+
+Mahalle Düğünü (halay):
+  halay-muzik.mp3  arka plan müziği (döngüde çalar; yoksa davul zurna tarayıcıda üretilir)
+                   Kaynak: "Turkish music on wedding 140906_01.wav" by klankbeeld,
+                   https://freesound.org/people/klankbeeld/sounds/246334/ — lisans CC BY 4.0.
+                   Kaynak gösterme zorunlu: overlay'de "Müzik: klankbeeld · freesound.org" yazar.
+                   Başka bir parçayla değiştirirsen lisansının canlı yayına izin verdiğinden emin ol.
+  Efektler (altın, para, fişek, alkış, "hey") dosyasız, tarayıcıda üretilir.

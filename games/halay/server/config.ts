@@ -4,7 +4,12 @@ export const GIFT_TIERS = ['taki', 'para', 'bilezik', 'fisek', 'sahne'] as const
 export type GiftTier = (typeof GIFT_TIERS)[number];
 
 const tier = (label: string) =>
-  z.object({ minCoins: z.number().int().min(1).describe('En az coin') }).describe(label);
+  z
+    .object({
+      gift: z.string().min(1).max(24).describe('Ekranda yazan hediye'),
+      minCoins: z.number().int().min(1).describe('En az coin (bu ve daha pahalı her hediye sayılır)'),
+    })
+    .describe(label);
 
 export const configSchema = z.object({
   round: z
@@ -45,11 +50,12 @@ export const defaultConfig: HalayConfig = {
   round: { seconds: 600, resultSeconds: 15 },
   dancers: { max: 18, idleKickSeconds: 300, hopWords: ['oley', 'hop', 'hey'], hopCooldownSeconds: 3 },
   gifts: {
-    taki: { minCoins: 1 },
-    para: { minCoins: 10 },
-    bilezik: { minCoins: 99 },
-    fisek: { minCoins: 299 },
-    sahne: { minCoins: 999 },
+    // TikTok gift prices: Rose 1, Finger Heart 5, Hand Hearts 100, Money Gun 500, Galaxy 1000 coins
+    taki: { gift: 'Gül', minCoins: 1 },
+    para: { gift: 'Parmak Kalp', minCoins: 5 },
+    bilezik: { gift: 'El Kalp', minCoins: 100 },
+    fisek: { gift: 'Para Tabancası', minCoins: 500 },
+    sahne: { gift: 'Galaksi', minCoins: 1000 },
   },
   hype: { likesToFill: 250, coinValue: 5, feverSeconds: 15 },
 };

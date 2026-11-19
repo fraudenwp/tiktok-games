@@ -1,10 +1,13 @@
 import type { GiftTier } from '../server/config';
 
 /*
- * Procedural davul-zurna band and sound effects, synthesized with the Web Audio API: no audio files
- * and no recorded (copyrighted) music, so TikTok never mutes the stream for it.
+ * Wedding music and sound effects (Web Audio API). The music is a CC BY 4.0 field recording of a
+ * real davul-zurna band (see public/sfx/README.txt); if it can't load, a synthesized band plays.
+ * All effects are synthesized, so no copyrighted audio ever reaches the stream.
  */
 
+/** Recorded wedding music (CC BY 4.0, credited on screen); without it the band is synthesized. */
+const MUSIC_URL = '/sfx/halay-muzik.mp3';
 const BASE_BPM = 116;
 const FEVER_TEMPO = 1.3;
 /** Zurna root (A4) and the hicaz scale it plays in (semitones above the root). */
@@ -226,6 +229,7 @@ export function createHalayAudio(volume: number): HalayAudio {
   const eighth = () => 60 / bpm() / 2;
 
   function schedule(t: number) {
+    if (track) return; // the recording plays instead
     const i = step % 8;
     const pattern = feverOn ? DRUM_FEVER : DRUM;
     if (pattern[i] === 'D') dum(t, i === 0);
@@ -252,6 +256,36 @@ export function createHalayAudio(volume: number): HalayAudio {
     }
   }, 25);
 
+  // the recorded music: looped while the wedding is on, slightly faster in coşku
+  let track: AudioBuffer | null = null;
+  let trackSrc: AudioBufferSourceNode | null = null;
+  const trackGain = ctx.createGain();
+  trackGain.gain.value = 1.1;
+  trackGain.connect(comp);
+  function syncTrack() {
+    if (!track) return;
+    if (playing && !trackSrc) {
+      trackSrc = ctx.createBufferSource();
+      trackSrc.buffer = track;
+      trackSrc.loop = true;
+      trackSrc.connect(trackGain);
+      trackSrc.start();
+    } else if (!playing && trackSrc) {
+      trackSrc.stop();
+      trackSrc.disconnect();
+      trackSrc = null;
+    }
+    trackSrc?.playbackRate.setTargetAtTime(feverOn ? 1.08 : 1, ctx.currentTime, 0.4);
+  }
+  void fetch(MUSIC_URL)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => ctx.decodeAudioData(b))
+    .then((buf) => {
+      track = buf;
+      syncTrack();
+    })
+    .catch(() => {}); // no file: keep the synthesized band
+
   const now = () => ctx.currentTime + 0.01;
   let lastJoin = 0;
 
@@ -261,9 +295,12 @@ export function createHalayAudio(volume: number): HalayAudio {
       playing = on;
       notes = [];
       noteLeft = 0;
+      syncTrack();
     },
     setFever(on) {
+      if (on === feverOn) return;
       feverOn = on;
+      syncTrack();
     },
     gift(tier) {
       const t = now();
@@ -341,6 +378,7 @@ export function createHalayAudio(volume: number): HalayAudio {
     blocked: () => ctx.state !== 'running',
     dispose() {
       clearInterval(timer);
+      trackSrc?.stop();
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
       void ctx.close();

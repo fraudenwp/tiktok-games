@@ -21,11 +21,13 @@ function setup(override: unknown = {}, seed = 1) {
 describe('gift tiers', () => {
   it.each([
     [1, 'taki'],
-    [9, 'taki'],
-    [10, 'para'],
-    [99, 'bilezik'],
-    [299, 'fisek'],
-    [999, 'sahne'],
+    [4, 'taki'],
+    [5, 'para'],
+    [99, 'para'],
+    [100, 'bilezik'],
+    [499, 'bilezik'],
+    [500, 'fisek'],
+    [1000, 'sahne'],
     [30000, 'sahne'],
   ])('%i coins -> %s', (coins, tier) => {
     expect(tierFor(coins, defaultConfig)).toBe(tier);
@@ -100,9 +102,9 @@ describe('coşku', () => {
 
   it('fireworks start the fever too', () => {
     const g = setup();
-    g.gift('ali', 299);
+    g.gift('ali', 500);
     expect(g.game.getSnapshot().fever).toBe(true);
-    expect(g.fx.find((f) => f.fx === 'gift')?.payload).toMatchObject({ tier: 'fisek', coins: 299 });
+    expect(g.fx.find((f) => f.fx === 'gift')?.payload).toMatchObject({ tier: 'fisek', coins: 500 });
   });
 });
 
@@ -142,9 +144,10 @@ describe('weddings', () => {
 
 describe('on-screen rules', () => {
   it('follow the configured thresholds', () => {
-    const c = deepMerge(structuredClone(defaultConfig), { gifts: { bilezik: { minCoins: 50 } } }) as HalayConfig;
+    const c = deepMerge(structuredClone(defaultConfig), { gifts: { bilezik: { gift: 'Konfeti' } } }) as HalayConfig;
     const text = rulesFor(c).join('\n');
-    expect(text).toContain('50+ coin → bilezik takar');
+    expect(text).toContain('🌹 Gül → çeyrek altın takar');
+    expect(text).toContain('Konfeti → bilezik takar');
     expect(text).toContain('"oley" yaz');
   });
 });

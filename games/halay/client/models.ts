@@ -548,11 +548,11 @@ export function createWeddingSet(): WeddingSet {
     }
   }
 
-  // poles for the string lights
-  const POLES = 10;
+  // poles for the string lights, only on the far half so nothing blocks the camera
+  const POLES = 7;
   const poleTops: THREE.Vector3[] = [];
   for (let i = 0; i < POLES; i++) {
-    const a = (i / POLES) * Math.PI * 2 + 0.31;
+    const a = Math.PI * 0.42 + (i / (POLES - 1)) * Math.PI * 1.16;
     const p = new THREE.Vector3(Math.sin(a) * (FLOOR_RADIUS + 1.5), 8.5, Math.cos(a) * (FLOOR_RADIUS + 1.5));
     poleTops.push(p);
     solid.push(paint(place(new THREE.CylinderGeometry(0.12, 0.16, 8.5, 8), p.x, 4.25, p.z), 0x3b3530));
@@ -570,9 +570,11 @@ export function createWeddingSet(): WeddingSet {
 
   // string lights: a ring around the floor plus strings crossing over it to the stage
   const strings: THREE.Vector3[][] = [];
-  for (let i = 0; i < POLES; i++) strings.push(sagLine(poleTops[i], poleTops[(i + 1) % POLES], 0.9, 12));
+  for (let i = 0; i < POLES - 1; i++) strings.push(sagLine(poleTops[i], poleTops[i + 1], 0.9, 12));
   const stageTop = new THREE.Vector3(0, STAGE.top + 7.8, STAGE.z - 3.2);
-  for (const i of [0, 1, 2, 8, 9]) strings.push(sagLine(poleTops[i], stageTop, 2.2, 22));
+  // high strings across the floor (seen in the sky part of the frame)
+  strings.push(sagLine(poleTops[0], poleTops[POLES - 1], 2.6, 26), sagLine(poleTops[1], poleTops[POLES - 2], 2.2, 24));
+  for (const i of [0, POLES - 1]) strings.push(sagLine(poleTops[i], stageTop, 2.2, 22));
   const wirePts: number[] = [];
   const bulbPts: THREE.Vector3[] = [];
   for (const s of strings) {
@@ -594,7 +596,7 @@ export function createWeddingSet(): WeddingSet {
 
   // red and white pennants along the ring
   const flags: Geo[] = [];
-  for (const s of strings.slice(0, POLES)) {
+  for (const s of strings.slice(0, POLES - 1)) {
     for (let i = 0; i < s.length - 1; i++) {
       const a = s[i];
       const b = s[i + 1];

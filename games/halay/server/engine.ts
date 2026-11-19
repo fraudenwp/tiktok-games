@@ -90,16 +90,21 @@ const TIER_LABEL: Record<GiftTier, string> = {
   sahne: 'DÜĞÜN SAHİBİ olur',
 };
 
-/** On-screen "how to play" lines, built from the config so they always match the real thresholds. */
+/** Emoji shown next to each tier's TikTok gift. */
+export const GIFT_EMOJI: Record<GiftTier, string> = { taki: '🌹', para: '💕', bilezik: '💞', fisek: '💸', sahne: '🌌' };
+
+/** On-screen "how to play" lines, built from the config so they always match the real gifts. */
 export function rulesFor(c: HalayConfig): string[] {
   const g = c.gifts;
+  const gift = (t: GiftTier) => `${GIFT_EMOJI[t]} ${g[t].gift}`;
   const hop = c.dancers.hopWords[0];
   return [
     `💬 Yorum yaz → halaya katıl${hop ? ` · "${hop}" yaz → zıpla` : ''}`,
-    `🎁 ${g.taki.minCoins}+ coin → ${TIER_LABEL.taki} · ${g.para.minCoins}+ coin → ${TIER_LABEL.para}`,
-    `💛 ${g.bilezik.minCoins}+ coin → ${TIER_LABEL.bilezik}`,
-    `🎆 ${g.fisek.minCoins}+ coin → ${TIER_LABEL.fisek}`,
-    `👑 ${g.sahne.minCoins}+ coin → ${TIER_LABEL.sahne}`,
+    `${gift('taki')} → ${TIER_LABEL.taki} · ${gift('para')} → ${TIER_LABEL.para}`,
+    `${gift('bilezik')} → ${TIER_LABEL.bilezik}`,
+    `${gift('fisek')} → ${TIER_LABEL.fisek}`,
+    `${gift('sahne')} → ${TIER_LABEL.sahne}`,
+    '🎁 Diğer hediyeler de değerine göre sayılır',
     '🧣 En çok hediye atan HALAYBAŞI olur, mendili sallar',
     '❤️ Beğen → coşku barı dolar, halay hızlanır',
   ];
