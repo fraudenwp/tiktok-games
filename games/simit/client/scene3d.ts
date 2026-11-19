@@ -332,6 +332,9 @@ export function createSimitScene(shell: OverlayShell, width: number, height: num
     },
 
     render(now, dt) {
+      // follow the overlay's pixel ratio so a large/HiDPI source stays sharp
+      const pr = shell.pixelRatio();
+      if (pr !== renderer.getPixelRatio()) renderer.setPixelRatio(pr);
       lastNow = now;
       const time = now / 1000;
       water.update(time);

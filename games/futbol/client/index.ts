@@ -7,7 +7,7 @@ import { createScene3D, type Scene3D } from './scene3d';
 
 // Layout (1080x1920). The 3D pitch fills BAND; the Pixi HUD sits on top. TikTok covers the right
 // ~140px and the bottom 25%, so everything critical stays in x < 940 and y < 1440.
-const BAND = { x: 0, y: 335, w: 1080, h: 860 };
+const BAND = { x: 0, y: 330, w: 1080, h: 920 };
 /** How far the 3D view is shifted left (px) so the action stays clear of TikTok's right-hand buttons. */
 const SAFE_RIGHT = 90;
 const CX = 470;
@@ -21,6 +21,8 @@ const KIND_LABEL: Record<string, string> = {
   freeKick: 'FRİKİK',
   star: 'YILDIZ',
   attack: 'TARAFTAR ATAĞI',
+  chatShot: 'YORUM ŞUTU',
+  header: 'KAFA VURUŞU',
 };
 
 const hex = (color: string) => Number.parseInt(color.replace('#', ''), 16) || 0xffffff;
@@ -250,10 +252,10 @@ export function createRenderer(): GameRenderer<FutbolView> {
       // roles row (below the 3D band): red on the left half, blue on the right half
       for (const team of TEAMS) {
         const baseX = team === 'red' ? 50 : 490;
-        roles[team] = { captain: makeRoleSlot('KAPTAN', 84), keeper: makeRoleSlot('KALECİ', 84), star: makeRoleSlot('★ YILDIZ', 110) };
-        roles[team].captain.root.position.set(baseX, 1228);
-        roles[team].keeper.root.position.set(baseX + 130, 1228);
-        roles[team].star.root.position.set(baseX + 270, 1216);
+        roles[team] = { captain: makeRoleSlot('KAPTAN', 62), keeper: makeRoleSlot('KALECİ', 62), star: makeRoleSlot('★ YILDIZ', 74) };
+        roles[team].captain.root.position.set(baseX, 1276);
+        roles[team].keeper.root.position.set(baseX + 120, 1276);
+        roles[team].star.root.position.set(baseX + 250, 1266);
         root.addChild(roles[team].captain.root, roles[team].keeper.root, roles[team].star.root);
       }
 
@@ -312,9 +314,9 @@ export function createRenderer(): GameRenderer<FutbolView> {
       for (const team of TEAMS) {
         scene?.setStand(team, v.teams[team].stand);
         scene?.setLineup(team, v.teams[team].lineup ?? []);
-        updateRole(roles[team].captain, v.teams[team].captain, 84);
-        updateRole(roles[team].keeper, v.teams[team].keeper, 84);
-        updateRole(roles[team].star, v.teams[team].star, 110);
+        updateRole(roles[team].captain, v.teams[team].captain, 62);
+        updateRole(roles[team].keeper, v.teams[team].keeper, 62);
+        updateRole(roles[team].star, v.teams[team].star, 74);
       }
       if (v.current) scene?.playAction(v.current, v.current.elapsedMs);
 

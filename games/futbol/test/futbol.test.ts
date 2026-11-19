@@ -135,9 +135,9 @@ describe('roles', () => {
 
 describe('lineup', () => {
   it('maps viewers onto the characters: keeper role in goal, star up front, then gifters, then fans', () => {
-    const g = setup();
+    const g = setup({ match: { playersPerTeam: 5 } });
     ['fan1', 'fan2', 'a', 'b', 'c'].forEach((u) => g.chat(u, '1'));
-    expect(g.game.getSnapshot().teams.red.lineup.map((u) => u?.userId ?? null)).toEqual([null, 'a', 'fan2', 'b', 'c']);
+    expect(g.game.getSnapshot().teams.red.lineup.map((u) => u?.userId ?? null)).toEqual([null, 'fan2', 'a', 'b', 'c']);
     g.gift('a', 100);
     g.gift('b', 50);
     g.gift('c', 999);
@@ -147,6 +147,35 @@ describe('lineup', () => {
     expect(ids[4]).toBe('c');
     expect(ids[3]).toBe('b');
     expect(new Set(ids.filter(Boolean)).size).toBe(ids.filter(Boolean).length);
+  });
+});
+
+describe('more ways to play', () => {
+  it('the lineup has playersPerTeam slots (11 by default)', () => {
+    expect(setup().game.getSnapshot().teams.red.lineup).toHaveLength(11);
+  });
+
+  it('"şut" in a comment queues a chat shot, once per cooldown and only when the queue is short', () => {
+    const g = setup();
+    g.chat('a', '1');
+    g.chat('a', 'şut!');
+    expect(g.state().queue.map((q) => q.kind)).toEqual(['chatShot']);
+    g.chat('a', 'şut');
+    expect(g.state().queue).toHaveLength(1);
+    g.chat('b', '1');
+    g.gift('b', 10);
+    g.gift('b', 10);
+    g.chat('b', 'şut');
+    expect(g.state().queue.filter((q) => q.kind === 'chatShot')).toHaveLength(1);
+  });
+
+  it('a follower with a team gets one header per match', () => {
+    const g = setup();
+    g.chat('a', '2');
+    const follow = () => g.game.onEvent(testEvent({ type: 'follow', userId: 'a', nickname: 'a' }));
+    follow();
+    follow();
+    expect(g.state().queue).toEqual([expect.objectContaining({ kind: 'header', team: 'blue' })]);
   });
 });
 

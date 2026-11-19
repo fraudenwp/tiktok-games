@@ -22,19 +22,25 @@ await app.init({
 });
 document.body.appendChild(app.canvas);
 
-/** Keeps the 1080x1920 stage fully visible in any window (OBS browser source: 1080x1920). */
-function fit() {
-  const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
-  app.canvas.style.width = `${1080 * scale}px`;
-  app.canvas.style.height = `${1920 * scale}px`;
-}
-fit();
-window.addEventListener('resize', fit);
-
 const shell = createShell(app, {
   muted: params.get('muted') === '1',
   volume: Math.max(0, Math.min(1, Number(params.get('volume') ?? 0.8))),
 });
+
+/**
+ * Keeps the 1080x1920 stage fully visible in any window and renders at the window's real pixel size,
+ * so a source bigger than 1080x1920 (or a HiDPI screen) stays sharp instead of being upscaled.
+ */
+function fit() {
+  const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+  const ratio = Math.min(2, Math.max(1, scale * (window.devicePixelRatio || 1)));
+  app.renderer.resize(1080, 1920, ratio);
+  app.canvas.style.width = `${1080 * scale}px`;
+  app.canvas.style.height = `${1920 * scale}px`;
+  shell.setPixelRatio(ratio);
+}
+fit();
+window.addEventListener('resize', fit);
 
 let renderer: GameRenderer | null = null;
 let currentGame: string | null = null;

@@ -19,7 +19,8 @@ import { TEAMS, type FutbolConfig, type TeamId } from './config';
 
 export type Phase = 'first_half' | 'halftime' | 'second_half' | 'golden_goal' | 'ended';
 export type GiftTier = 'shot' | 'hardShot' | 'penalty' | 'freeKick' | 'star';
-export type ActionKind = GiftTier | 'attack';
+/** attack = full like bar, chatShot = "şut" comment, header = new follower's header from a corner. */
+export type ActionKind = GiftTier | 'attack' | 'chatShot' | 'header';
 export type Outcome = 'goal' | 'save' | 'miss';
 
 export interface QueuedAction {
@@ -89,6 +90,9 @@ export interface FutbolState {
   result: MatchResult | null;
   board: Board;
   nextId: number;
+  /** Last "şut" comment per user (clock ms) and followers who already had their header, this match. */
+  chatShotAt?: Record<string, number>;
+  headered?: Record<string, true>;
 }
 
 export interface TeamView {
@@ -102,7 +106,7 @@ export interface TeamView {
   keeper: LiveUser | null;
   star: LiveUser | null;
   stand: LiveUser[];
-  /** Viewers playing the 5 characters, in formation order [keeper, defender, defender, midfielder, striker]. */
+  /** Viewers playing the characters, from the keeper (index 0) forward to the striker (last). */
   lineup: (LiveUser | null)[];
 }
 
@@ -134,7 +138,14 @@ export function tierFor(coins: number, cfg: FutbolConfig): GiftTier {
 /** Goal chance in percent; an opposing keeper lowers it, except for the guaranteed star goal. */
 export function goalChance(kind: ActionKind, cfg: FutbolConfig, opponentHasKeeper: boolean): number {
   if (kind === 'star') return 100;
-  const base = kind === 'attack' ? cfg.pressure.autoAttackChance : cfg.actions[kind].chance;
+  const base =
+    kind === 'attack'
+      ? cfg.pressure.autoAttackChance
+      : kind === 'chatShot'
+        ? cfg.actions.chatShot.chance
+        : kind === 'header'
+          ? cfg.actions.header.chance
+          : cfg.actions[kind].chance;
   return Math.max(0, Math.min(100, base - (opponentHasKeeper ? cfg.actions.keeperBonus : 0)));
 }
 
@@ -176,6 +187,8 @@ export function freshState(now = Date.now()): FutbolState {
 
 export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolState): GameInstance<FutbolState, FutbolView> {
   const s: FutbolState = restored?.v === 1 ? restored : freshState();
+  s.chatShotAt ??= {};
+  s.headered ??= {};
   const cfg = () => ctx.config;
   let disposed = false;
 
@@ -285,6 +298,25 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     if (!team) return;
     addToStand(team, user);
     if (hasWord(comment, c.crowd.cheerWords)) cheer(team);
+    tryChatShot(team, user, comment);
+  }
+
+  /** Non-gifters get a small chance too: "şut" queues a weak shot (per-user cooldown, only when the queue is short). */
+  function tryChatShot(team: TeamId, user: LiveUser, comment: string) {
+    const c = cfg().actions.chatShot;
+    if (!playing() || s.queue.length >= 2 || !hasWord(comment, c.words)) return;
+    const last = s.chatShotAt![user.userId] ?? -1e12;
+    if (s.clockMs - last < c.cooldownSeconds * 1000) return;
+    s.chatShotAt![user.userId] = s.clockMs;
+    s.queue.push({ id: s.nextId++, team, kind: 'chatShot', user });
+  }
+
+  /** A new follower gets one header from a corner per match. */
+  function tryHeader(user: LiveUser) {
+    const team = s.roster[user.userId];
+    if (!team || !playing() || s.headered![user.userId] || s.queue.length >= cfg().actions.queueLimit) return;
+    s.headered![user.userId] = true;
+    s.queue.push({ id: s.nextId++, team, kind: 'header', user });
   }
 
   function onGift(user: LiveUser, coins: number, repeatCount: number) {
@@ -430,6 +462,8 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     s.current = null;
     s.stars = perTeam(() => []);
     s.result = null;
+    s.chatShotAt = {};
+    s.headered = {};
     if (clearQueue) s.queue = [];
     ctx.emit('kickoff', { matchNo: s.matchNo });
     ctx.sound('whistle');
@@ -491,18 +525,23 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
    * then the next biggest gifters, then the most recent fans in the stand. Empty slots stay null.
    */
   function lineup(t: TeamId): (LiveUser | null)[] {
+    const n = cfg().match.playersPerTeam;
     const keeperUser = keeper(t);
     const seen = new Set<string>(keeperUser ? [keeperUser.userId] : []);
     const pool: LiveUser[] = [];
     const add = (u: LiveUser | null | undefined) => {
-      if (!u || seen.has(u.userId) || pool.length >= 4) return;
+      if (!u || seen.has(u.userId) || pool.length >= n - 1) return;
       seen.add(u.userId);
       pool.push(u);
     };
     add(s.stars[t].at(-1));
     for (const r of ranked(s.contributions[t])) add(r.user);
     for (let i = s.stands[t].length - 1; i >= 0; i--) add(s.stands[t][i]);
-    return [keeperUser, pool[2] ?? null, pool[3] ?? null, pool[1] ?? null, pool[0] ?? null];
+    // most valuable viewers up front: pool[0] is the striker (last slot), pool[1] the next one back, ...
+    const out: (LiveUser | null)[] = Array(n).fill(null);
+    out[0] = keeperUser;
+    for (let i = 0; i < n - 1; i++) out[n - 1 - i] = pool[i] ?? null;
+    return out;
   }
 
   function teamView(t: TeamId, fans: number): TeamView {
@@ -542,6 +581,7 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
         }
         case 'follow':
           ctx.emit('flag', { team: s.roster[user.userId] ?? null, user });
+          tryHeader(user);
           break;
         case 'share': {
           const team = s.roster[user.userId];

@@ -38,6 +38,18 @@ export const LINES = {
       'Milyon dolarlık transfer {isim} topla buluştu!',
       '{isim} geliyor! {rakip} defansı dağıldı!',
     ],
+    chatShot: [
+      '{isim} yorumla geldi: "ŞUT!" Bakalım...',
+      '{isim} uzaktan bir deneme yapıyor!',
+      'Tribünden {isim} bağırdı, top ona geldi!',
+      '{isim} şansını deniyor, hedefe doğru!',
+    ],
+    header: [
+      'Korner! {isim} yükseldi, kafayı vurdu!',
+      '{isim} ceza sahasında havalandı!',
+      'Orta geldi, {isim} kafayla buluştu!',
+      'Yeni takipçi {isim} kafa vuruşunda!',
+    ],
     attack: [
       '{takim} taraftarının baskısıyla hücum geliyor!',
       'Tribünler itti, {takim} yükleniyor!',

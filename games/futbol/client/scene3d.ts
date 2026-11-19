@@ -5,35 +5,47 @@ import type { TeamId } from '../server/config';
 import type { ActiveAction } from '../server/engine';
 import { createLabelCache } from '../../shared/labels3d';
 
-// World units are metres. Red defends the goal at x = -50 and attacks +x.
-const HALF_L = 50;
-const HALF_W = 32;
+// World units are metres. Red defends the goal at x = -HALF_L and attacks +x.
+const HALF_L = 55;
+const HALF_W = 35;
 const GOAL_HALF = 3.66;
 const CROSSBAR = 2.44;
 const TEAMS: TeamId[] = ['red', 'blue'];
-const RED_HOME: [number, number][] = [
-  [-46, 0],
-  [-30, -14],
-  [-30, 14],
-  [-15, 0],
-  [-6, -7],
-];
-const HOME: Record<TeamId, [number, number][]> = { red: RED_HOME, blue: RED_HOME.map(([x, z]) => [-x, -z]) };
 /** Red fans sit on the far stand, blue fans on the near (camera side) stand. */
 const STAND_SIDE: Record<TeamId, number> = { red: -1, blue: 1 };
 const STAND_COLS = 20;
 const STAND_ROWS = 3;
-const BASE_CAM = new THREE.Vector3(0, 104, 84);
+const BASE_CAM = new THREE.Vector3(0, 112, 86);
 const BASE_LOOK = new THREE.Vector3(0, 0, 6);
-const LABEL_HEIGHT = 8;
+const LABEL_HEIGHT = 7.6;
+const PLAYER_SCALE = 1.8;
 
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Outfield lines (defence -> attack) for each number of outfield players. */
+const LINES: Record<number, number[]> = { 4: [2, 1, 1], 5: [2, 2, 1], 6: [3, 2, 1], 7: [3, 3, 1], 8: [4, 3, 1], 9: [4, 3, 2], 10: [4, 4, 2] };
+
+/** Home positions for a red team of n players: keeper first, striker last. Blue is mirrored. */
+function formation(n: number): [number, number][] {
+  const lines = LINES[n - 1] ?? [4, 4, 2];
+  const xs = [-HALF_L * 0.62, -HALF_L * 0.33, -HALF_L * 0.08];
+  const out: [number, number][] = [[-HALF_L + 4, 0]];
+  lines.forEach((count, li) => {
+    for (let k = 0; k < count; k++) {
+      const z = count === 1 ? 0 : -HALF_W * 0.72 + (k * HALF_W * 1.44) / (count - 1);
+      out.push([xs[li], z]);
+    }
+  });
+  return out;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const clamp01 = (v: number) => clamp(v, 0, 1);
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 interface Player {
   group: THREE.Group;
   shirt: THREE.MeshStandardMaterial;
-  /** Name tag of the viewer playing this character. */
+  /** Current (smoothed) position on the pitch. */
+  pos: THREE.Vector3;
   label: ReturnType<ReturnType<typeof createLabelCache>['sprite']>;
 }
 
@@ -49,6 +61,7 @@ interface Flight {
   dir: number;
   from: THREE.Vector3;
   target: THREE.Vector3;
+  corner: THREE.Vector3 | null;
   arc: number;
   curve: number;
 }
@@ -57,7 +70,7 @@ export interface Scene3D {
   canvas: HTMLCanvasElement;
   setTeamColors(colors: Record<TeamId, number>): void;
   setStand(team: TeamId, users: LiveUser[]): void;
-  /** Viewers playing the characters, [keeper, defender, defender, midfielder, striker]. */
+  /** Viewers playing the characters, from the keeper (index 0) to the striker (last). Also sets the team size. */
   setLineup(team: TeamId, lineup: (LiveUser | null)[]): void;
   /** Starts the animation of an action that began `elapsedMs` ago (no-op if it is already playing). */
   playAction(a: ActiveAction, elapsedMs: number): void;
@@ -71,14 +84,14 @@ export interface Scene3D {
 }
 
 function pitchTexture(): THREE.CanvasTexture {
-  const ppm = 20;
+  const ppm = 18;
   const c = document.createElement('canvas');
-  c.width = 100 * ppm;
-  c.height = 64 * ppm;
+  c.width = HALF_L * 2 * ppm;
+  c.height = HALF_W * 2 * ppm;
   const g = c.getContext('2d')!;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     g.fillStyle = i % 2 ? '#2f8f3a' : '#37a043';
-    g.fillRect((c.width / 12) * i, 0, c.width / 12 + 1, c.height);
+    g.fillRect((c.width / 14) * i, 0, c.width / 14 + 1, c.height);
   }
   g.strokeStyle = 'rgba(255,255,255,0.92)';
   g.lineWidth = 6;
@@ -101,6 +114,11 @@ function pitchTexture(): THREE.CanvasTexture {
     g.beginPath();
     g.arc(x(11), cy, 6, 0, Math.PI * 2);
     g.fill();
+    for (const cyCorner of [0, c.height]) {
+      g.beginPath();
+      g.arc(right ? c.width : 0, cyCorner, m(1), 0, Math.PI * 2);
+      g.stroke();
+    }
   }
   g.beginPath();
   g.arc(cx, cy, 6, 0, Math.PI * 2);
@@ -115,7 +133,7 @@ function seat(team: TeamId, i: number): THREE.Vector3 {
   const row = Math.floor(i / STAND_COLS) % STAND_ROWS;
   const col = i % STAND_COLS;
   const side = STAND_SIDE[team];
-  return new THREE.Vector3(-42 + (col * 84) / (STAND_COLS - 1), 1.2 * (row + 1) + 1.6, side * (HALF_W + 5 + row * 3));
+  return new THREE.Vector3(-HALF_L + 8 + (col * (HALF_L * 2 - 16)) / (STAND_COLS - 1), 1.2 * (row + 1) + 1.6, side * (HALF_W + 5 + row * 3));
 }
 
 function disposeTree(obj: THREE.Object3D) {
@@ -128,8 +146,9 @@ function disposeTree(obj: THREE.Object3D) {
 }
 
 /**
- * The 3D pitch of "Mahalle Maçı": lit and shadowed field, low-poly players, goals with nets,
- * stands with fan avatar billboards, a ball that flies in 3D arcs and a camera that follows the action.
+ * The 3D pitch of "Mahalle Maçı": lit and shadowed field, full teams that move with the play,
+ * goals with nets, stands with fan avatar billboards, a ball that flies in 3D arcs (crosses, headers,
+ * curling free kicks) and a camera that follows the action.
  */
 export function createScene3D(shell: OverlayShell, width: number, height: number, offsetX: number): Scene3D {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -141,10 +160,10 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0d2a17);
-  scene.fog = new THREE.Fog(0x0d2a17, 120, 220);
+  scene.fog = new THREE.Fog(0x0d2a17, 140, 260);
 
   // Shift the projection centre left so the action sits outside TikTok's right-hand button column.
-  const camera = new THREE.PerspectiveCamera(38, (width + offsetX) / height, 0.5, 400);
+  const camera = new THREE.PerspectiveCamera(38, (width + offsetX) / height, 0.5, 500);
   camera.setViewOffset(width + offsetX, height, offsetX, 0, width, height);
   camera.position.copy(BASE_CAM);
   const look = BASE_LOOK.clone();
@@ -152,13 +171,12 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x1f4d27, 1.1));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(30, 70, 35);
+  sun.position.set(30, 80, 40);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 55, bottom: -55, near: 10, far: 200 });
+  Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 60, bottom: -60, near: 10, far: 220 });
   scene.add(sun);
 
-  // Shared geometries/materials, disposed together on unmount.
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => {
     disposables.push(x);
@@ -166,7 +184,7 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
   };
 
   // ground + pitch
-  const surround = new THREE.Mesh(keep(new THREE.PlaneGeometry(220, 180)), keep(new THREE.MeshStandardMaterial({ color: 0x1d5e28, roughness: 1 })));
+  const surround = new THREE.Mesh(keep(new THREE.PlaneGeometry(240, 200)), keep(new THREE.MeshStandardMaterial({ color: 0x1d5e28, roughness: 1 })));
   surround.rotation.x = -Math.PI / 2;
   surround.position.y = -0.02;
   surround.receiveShadow = true;
@@ -178,12 +196,15 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
   pitch.receiveShadow = true;
   scene.add(surround, pitch);
 
-  // goals (netMats keyed by the defending team)
+  // goals (netMats keyed by the defending team) and corner flags
   const white = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
   const postGeo = keep(new THREE.CylinderGeometry(0.14, 0.14, CROSSBAR, 10));
   const barGeo = keep(new THREE.CylinderGeometry(0.14, 0.14, GOAL_HALF * 2 + 0.28, 10));
   const netGeo = keep(new THREE.BoxGeometry(2.2, CROSSBAR, GOAL_HALF * 2, 4, 6, 12));
   const netMats = {} as Record<TeamId, THREE.MeshBasicMaterial>;
+  const flagPole = keep(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 6));
+  const flagCloth = keep(new THREE.PlaneGeometry(0.7, 0.5));
+  const flagMat = keep(new THREE.MeshStandardMaterial({ color: 0xffd600, side: THREE.DoubleSide }));
   for (const team of TEAMS) {
     const x = team === 'red' ? -HALF_L : HALF_L;
     for (const z of [-GOAL_HALF, GOAL_HALF]) {
@@ -200,17 +221,24 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
     const net = new THREE.Mesh(netGeo, netMats[team]);
     net.position.set(x + Math.sign(x) * 1.1, CROSSBAR / 2, 0);
     scene.add(bar, net);
+    for (const z of [-HALF_W, HALF_W]) {
+      const pole = new THREE.Mesh(flagPole, white);
+      pole.position.set(x, 0.9, z);
+      const cloth = new THREE.Mesh(flagCloth, flagMat);
+      cloth.position.set(x + 0.35 * -Math.sign(x), 1.55, z);
+      scene.add(pole, cloth);
+    }
   }
 
   // stands + team coloured advertising boards
   const concrete = keep(new THREE.MeshStandardMaterial({ color: 0x5b6573, roughness: 0.9 }));
-  const boardGeo = keep(new THREE.BoxGeometry(92, 1, 0.3));
+  const boardGeo = keep(new THREE.BoxGeometry(HALF_L * 2 + 2, 1, 0.3));
   const boardMats = {} as Record<TeamId, THREE.MeshStandardMaterial>;
   for (const team of TEAMS) {
     const side = STAND_SIDE[team];
     for (let row = 0; row < STAND_ROWS; row++) {
       const h = 1.2 * (row + 1);
-      const step = new THREE.Mesh(keep(new THREE.BoxGeometry(90, h, 3)), concrete);
+      const step = new THREE.Mesh(keep(new THREE.BoxGeometry(HALF_L * 2, h, 3)), concrete);
       step.position.set(0, h / 2, side * (HALF_W + 5 + row * 3));
       step.receiveShadow = true;
       step.castShadow = true;
@@ -223,19 +251,27 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
     scene.add(board);
   }
 
-  // players (index 0 = keeper in yellow, 4 = striker)
+  // players: built on demand for the team size the server sends
   const capsule = keep(new THREE.CapsuleGeometry(0.55, 1.1, 4, 12));
   const headGeo = keep(new THREE.SphereGeometry(0.42, 16, 12));
   const skin = keep(new THREE.MeshStandardMaterial({ color: 0xe0b48a, roughness: 0.8 }));
-  // Name tags of the viewers playing each character.
-  const labels = createLabelCache(shell);
-
+  const labels = createLabelCache(shell, 200);
   const players: Record<TeamId, Player[]> = { red: [], blue: [] };
+  const home: Record<TeamId, [number, number][]> = { red: [], blue: [] };
   const lineups: Record<TeamId, (LiveUser | null)[]> = { red: [], blue: [] };
+  const teamColor: Record<TeamId, number> = { red: 0xe53935, blue: 0x1e88e5 };
   const crowdUser = (team: TeamId): LiveUser => ({ userId: `crowd:${team}`, uniqueId: `crowd:${team}`, nickname: 'Taraftarlar', avatarUrl: '' });
-  for (const team of TEAMS) {
-    HOME[team].forEach(([x, z], i) => {
-      const shirt = keep(new THREE.MeshStandardMaterial({ color: i === 0 ? 0xfdd835 : 0xffffff, roughness: 0.6 }));
+
+  function buildTeam(team: TeamId, n: number) {
+    for (const p of players[team]) {
+      scene.remove(p.group, p.label.sprite);
+      p.shirt.dispose();
+      p.label.dispose();
+    }
+    const red = formation(n);
+    home[team] = team === 'red' ? red : red.map(([x, z]) => [-x, -z]);
+    players[team] = home[team].map(([x, z], i) => {
+      const shirt = new THREE.MeshStandardMaterial({ color: i === 0 ? 0xfdd835 : teamColor[team], roughness: 0.6 });
       const body = new THREE.Mesh(capsule, shirt);
       body.position.y = 1.15;
       body.castShadow = true;
@@ -244,13 +280,15 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
       head.castShadow = true;
       const group = new THREE.Group();
       group.add(body, head);
-      group.scale.setScalar(2);
+      group.scale.setScalar(PLAYER_SCALE);
       group.position.set(x, 0, z);
-      const label = keep(labels.sprite(13));
+      const label = labels.sprite(11);
       scene.add(group, label.sprite);
-      players[team].push({ group, shirt, label });
+      return { group, shirt, pos: new THREE.Vector3(x, 0, z), label };
     });
   }
+  buildTeam('red', 11);
+  buildTeam('blue', 11);
 
   const ball = new THREE.Mesh(keep(new THREE.SphereGeometry(0.55, 24, 16)), keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })));
   ball.castShadow = true;
@@ -260,7 +298,6 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
   // dynamic state
   const fans: Record<TeamId, Map<string, Fan>> = { red: new Map(), blue: new Map() };
   const waveStart: Record<TeamId, number> = { red: -1e9, blue: -1e9 };
-  const teamColor: Record<TeamId, number> = { red: -1, blue: -1 };
   const transient: { obj: THREE.Object3D; until: number; update(now: number): void }[] = [];
   let flight: Flight | null = null;
   let shakeUntil = 0;
@@ -275,38 +312,107 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
   function flightFor(a: ActiveAction, start: number): Flight {
     const dir = a.team === 'red' ? 1 : -1;
     const lane = ((a.id * 37) % 100) / 100 - 0.5; // deterministic per action, in [-0.5, 0.5)
-    const dist = a.kind === 'penalty' ? 39 : a.kind === 'freeKick' ? 24 : 30;
-    const from = new THREE.Vector3(dir * dist, 0.55, a.kind === 'penalty' ? 0 : lane * 22);
     const goalX = dir * (HALF_L + 0.8);
+    let from: THREE.Vector3;
+    let corner: THREE.Vector3 | null = null;
+    switch (a.kind) {
+      case 'penalty':
+        from = new THREE.Vector3(dir * (HALF_L - 11), 0.55, 0);
+        break;
+      case 'freeKick':
+        from = new THREE.Vector3(dir * (HALF_L - 25), 0.55, lane * 24);
+        break;
+      case 'chatShot':
+        from = new THREE.Vector3(dir * (HALF_L - 30), 0.55, lane * 26);
+        break;
+      case 'header':
+        from = new THREE.Vector3(dir * (HALF_L - 8), 2.9, lane * 9);
+        corner = new THREE.Vector3(dir * (HALF_L - 0.5), 0.55, (lane >= 0 ? 1 : -1) * (HALF_W - 0.5));
+        break;
+      default:
+        from = new THREE.Vector3(dir * (HALF_L - 20), 0.55, lane * 22);
+    }
     let target: THREE.Vector3;
     if (a.outcome === 'goal') target = new THREE.Vector3(goalX, 0.6 + Math.abs(lane) * 2.6, lane * 5.6);
     else if (a.outcome === 'save') target = new THREE.Vector3(dir * (HALF_L - 2.2), 1 + Math.abs(lane) * 1.6, lane * 5);
     else if (lane > 0.2) target = new THREE.Vector3(goalX + dir * 6, 4.5, lane * 4); // over the bar
     else target = new THREE.Vector3(goalX + dir * 4, 0.8, (lane >= 0 ? 1 : -1) * (GOAL_HALF + 2 + Math.abs(lane) * 4)); // wide
-    const arc = { shot: 1.6, hardShot: 0.9, penalty: 0.7, freeKick: 4.2, star: 2.2, attack: 1.4 }[a.kind];
-    return { data: a, start, dir, from, target, arc, curve: a.kind === 'freeKick' ? (lane >= 0 ? -3.5 : 3.5) : 0 };
+    const arc = { shot: 1.6, hardShot: 0.9, penalty: 0.7, freeKick: 4.2, star: 2.2, attack: 1.4, chatShot: 2.4, header: 0.6 }[a.kind];
+    return { data: a, start, dir, from, target, corner, arc, curve: a.kind === 'freeKick' ? (lane >= 0 ? -3.5 : 3.5) : 0 };
+  }
+
+  /** Where each player wants to be: the team shape follows the ball, attackers push up, defenders press. */
+  function movePlayers(now: number, dt: number) {
+    const k = 1 - Math.exp(-dt / 450);
+    const bx = ball.position.x;
+    const bz = ball.position.z;
+    for (const team of TEAMS) {
+      const dir = team === 'red' ? 1 : -1;
+      const list = players[team];
+      const attacking = flight?.data.team === team;
+      const defending = !!flight && !attacking;
+      let shift = clamp(bx * 0.35, -12, 12);
+      if (attacking) shift += dir * 10;
+      if (defending) shift -= dir * 4;
+      // the two outfield players closest to the ball press it while defending
+      const pressers = new Set<number>();
+      if (defending) {
+        const order = list.map((p, i) => ({ i, d: p.pos.distanceToSquared(ball.position) })).filter((o) => o.i > 0);
+        order.sort((a, b) => a.d - b.d).slice(0, 2).forEach((o) => pressers.add(o.i));
+      }
+      list.forEach((p, i) => {
+        const [hx, hz] = home[team][i];
+        const jog = Math.sin(now / 700 + i * 1.7) * 1.2;
+        let tx: number;
+        let tz: number;
+        if (i === 0) {
+          tx = hx + shift * 0.08;
+          tz = clamp(bz * 0.25, -GOAL_HALF, GOAL_HALF);
+        } else {
+          tx = hx + shift + jog;
+          tz = hz + (bz - hz) * 0.15 + Math.cos(now / 800 + i) * 1.2;
+          if (attacking && i >= list.length - 3) tx += dir * 6; // forwards make runs
+          if (pressers.has(i)) {
+            tx += (bx - tx) * 0.6;
+            tz += (bz - tz) * 0.6;
+          }
+        }
+        const target = new THREE.Vector3(clamp(tx, -HALF_L + 1, HALF_L - 1), 0, clamp(tz, -HALF_W + 1, HALF_W - 1));
+        const before = p.pos.clone();
+        p.pos.lerp(target, k);
+        const moved = p.pos.clone().sub(before);
+        const speed = moved.length() / Math.max(1, dt);
+        p.group.position.set(p.pos.x, Math.abs(Math.sin(now / 140 + i)) * Math.min(0.35, speed * 40), p.pos.z);
+        if (moved.lengthSq() > 1e-6) p.group.rotation.y = Math.atan2(moved.x, moved.z);
+        p.group.rotation.x = 0;
+      });
+    }
   }
 
   function animate(now: number, dt: number) {
-    for (const team of TEAMS) {
-      players[team].forEach((p, i) => {
-        const [hx, hz] = HOME[team][i];
-        p.group.position.set(hx + Math.sin(now / 700 + i * 1.7) * 0.6, Math.abs(Math.sin(now / 160 + i)) * 0.12, hz + Math.cos(now / 800 + i) * 0.6);
-        p.group.rotation.set(0, 0, 0);
-      });
-    }
+    movePlayers(now, dt);
 
     if (flight) {
       const f = flight;
       const p = clamp01((now - f.start) / f.data.durationMs);
-      // striker runs onto the ball, then shoots
-      const striker = players[f.data.team][4].group;
-      const [hx, hz] = HOME[f.data.team][4];
+      const list = players[f.data.team];
+      const striker = list[list.length - 1];
       const run = ease(clamp01(p / 0.55));
-      striker.position.set(hx + (f.from.x - f.dir * 1.3 - hx) * run, 0, hz + (f.from.z - hz) * run);
+      // the striker runs onto the ball (overrides the formation movement)
+      const sx = striker.pos.x + (f.from.x - f.dir * 1.3 - striker.pos.x) * run;
+      const sz = striker.pos.z + (f.from.z - striker.pos.z) * run;
+      const jump = f.data.kind === 'header' ? Math.max(0, Math.sin(clamp01((p - 0.42) / 0.25) * Math.PI)) * 1.6 : 0;
+      striker.group.position.set(sx, jump, sz);
       const shot = ease(clamp01((p - 0.55) / 0.17));
       if (p < 0.55) {
-        ball.position.set(striker.position.x + f.dir * 1.1, 0.55, striker.position.z);
+        if (f.corner) {
+          // corner cross: ball curls in from the flag to the striker's head
+          const c = ease(clamp01(p / 0.55));
+          ball.position.lerpVectors(f.corner, f.from, c);
+          ball.position.y += 4 * 7 * c * (1 - c);
+        } else {
+          ball.position.set(sx + f.dir * 1.1, 0.55, sz);
+        }
       } else {
         ball.position.lerpVectors(f.from, f.target, shot);
         ball.position.y += 4 * f.arc * shot * (1 - shot);
@@ -315,11 +421,10 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
       ball.rotation.z -= dt * 0.02 * f.dir;
       // the opposing keeper dives (towards the ball on a save, the wrong way otherwise)
       const opp: TeamId = f.data.team === 'red' ? 'blue' : 'red';
-      const keeper = players[opp][0].group;
-      const homeZ = HOME[opp][0][1];
+      const keeper = players[opp][0];
       const diveZ = f.data.outcome === 'save' ? f.target.z : f.target.z > 0 ? -3 : 3;
-      keeper.position.z = homeZ + (diveZ - homeZ) * shot;
-      keeper.rotation.x = -Math.sign(diveZ || 1) * 1.1 * shot;
+      keeper.group.position.z = keeper.pos.z + (diveZ - keeper.pos.z) * shot;
+      keeper.group.rotation.x = -Math.sign(diveZ || 1) * 1.1 * shot;
       if (p >= 1) flight = null;
     } else {
       const k = Math.min(1, dt / 400);
@@ -330,18 +435,19 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
 
     // name tags follow their characters; during an action the striker shows the shooter
     for (const team of TEAMS) {
-      players[team].forEach((p, i) => {
+      const list = players[team];
+      list.forEach((p, i) => {
         let user = lineups[team][i] ?? null;
-        if (flight && flight.data.team === team && i === 4) user = flight.data.user ?? crowdUser(team);
+        if (flight && flight.data.team === team && i === list.length - 1) user = flight.data.user ?? crowdUser(team);
         p.label.show(user);
-        p.label.sprite.position.set(p.group.position.x, LABEL_HEIGHT, p.group.position.z);
+        p.label.sprite.position.set(p.group.position.x, LABEL_HEIGHT + p.group.position.y, p.group.position.z);
       });
     }
 
     for (const team of TEAMS) {
       const since = now - waveStart[team];
       for (const fan of fans[team].values()) {
-        const phase = since / 120 - (fan.sprite.position.x + 45) / 6;
+        const phase = since / 120 - (fan.sprite.position.x + HALF_L) / 6;
         fan.sprite.position.y = since < 1600 && phase > 0 && phase < Math.PI ? fan.baseY + Math.sin(phase) * 1.4 : fan.baseY;
       }
     }
@@ -370,10 +476,9 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
     wantPos.x += Math.sin(now / 5000) * 3;
     if (flight) {
       const d = flight.dir;
-      const close = flight.data.kind === 'freeKick' || flight.data.kind === 'penalty';
-      // set pieces get a tighter shot; open play only leans toward the goal
-      wantPos.set(d * (close ? 20 : 12), close ? 34 : 46, close ? 48 : 60);
-      wantLook.set(d * (close ? 34 : 22), 0, close ? 0 : 2);
+      const close = flight.data.kind === 'freeKick' || flight.data.kind === 'penalty' || flight.data.kind === 'header';
+      wantPos.set(d * (close ? 22 : 13), close ? 38 : 52, close ? 52 : 68);
+      wantLook.set(d * (close ? 38 : 24), 0, close ? 0 : 2);
     }
     const k = Math.min(1, dt / 650);
     camera.position.lerp(wantPos, k);
@@ -424,6 +529,7 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
     },
 
     setLineup(team, lineup) {
+      if (lineup.length >= 5 && lineup.length !== players[team].length) buildTeam(team, lineup.length);
       lineups[team] = lineup;
     },
 
@@ -470,9 +576,9 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
         }
       }
       const start = performance.now();
-      group.position.set(-80, 0, STAND_SIDE[team] * (HALF_W + 16));
+      group.position.set(-90, 0, STAND_SIDE[team] * (HALF_W + 16));
       scene.add(group);
-      transient.push({ obj: group, until: start + 4000, update: (now) => (group.position.x = -80 + ((now - start) / 4000) * 160) });
+      transient.push({ obj: group, until: start + 4000, update: (now) => (group.position.x = -90 + ((now - start) / 4000) * 180) });
     },
 
     goal(team) {
@@ -481,6 +587,9 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
     },
 
     render(now, dt) {
+      // follow the overlay's pixel ratio so a large/HiDPI source stays sharp
+      const pr = shell.pixelRatio();
+      if (pr !== renderer.getPixelRatio()) renderer.setPixelRatio(pr);
       animate(now, dt);
       renderer.render(scene, camera);
     },
@@ -489,6 +598,10 @@ export function createScene3D(shell: OverlayShell, width: number, height: number
       for (const team of TEAMS) {
         for (const f of fans[team].values()) removeFan(f);
         fans[team].clear();
+        for (const p of players[team]) {
+          p.shirt.dispose();
+          p.label.dispose();
+        }
       }
       for (const t of transient) disposeTree(t.obj);
       transient.length = 0;

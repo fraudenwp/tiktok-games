@@ -95,6 +95,7 @@ function avatarCanvas(user: AvatarUser, size: number) {
 export interface ShellHandle {
   api: OverlayShell;
   root: Container;
+  setPixelRatio(r: number): void;
   ticker(text: string): void;
   sound(id: string): void;
   combo(p: StreakProgress): void;
@@ -271,6 +272,7 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
     };
   }
 
+  let ratio = 1;
   const api: OverlayShell = {
     app,
     root,
@@ -282,11 +284,16 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
     underlay,
     sound,
     ticker,
+    pixelRatio: () => ratio,
   };
 
   return {
     api,
     root,
+    setPixelRatio: (r: number) => {
+      ratio = r;
+      layoutUnderlays();
+    },
     ticker,
     sound,
     combo,

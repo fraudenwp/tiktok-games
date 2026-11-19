@@ -25,6 +25,7 @@ export const configSchema = z.object({
       halftimeSeconds: z.number().int().min(0).max(600).describe('Devre arası (sn)'),
       goldenGoalSeconds: z.number().int().min(0).max(600).describe('Altın gol süresi (sn, 0 = kapalı)'),
       endScreenSeconds: z.number().int().min(3).max(120).describe('Maç sonu ekranı (sn)'),
+      playersPerTeam: z.number().int().min(5).max(11).describe('Takım başına sahadaki oyuncu'),
     })
     .describe('Maç akışı'),
   actions: z
@@ -39,6 +40,14 @@ export const configSchema = z.object({
       queueLimit: z.number().int().min(1).max(50).describe('Aksiyon kuyruğu sınırı'),
       durationMs: z.number().int().min(800).max(10000).describe('Aksiyon süresi (ms)'),
       freeKickDurationMs: z.number().int().min(800).max(15000).describe('Frikik süresi (ms)'),
+      chatShot: z
+        .object({
+          words: z.array(z.string().min(1)).describe('Şut kelimeleri'),
+          chance: z.number().min(0).max(100).describe('Gol ihtimali (%)'),
+          cooldownSeconds: z.number().min(5).max(600).describe('Kişi başı bekleme (sn)'),
+        })
+        .describe('Yorum şutu (coin atmadan)'),
+      header: z.object({ chance: z.number().min(0).max(100).describe('Gol ihtimali (%)') }).describe('Kafa vuruşu (takip edince, maç başı 1)'),
     })
     .describe('Hediye aksiyonları'),
   pressure: z
@@ -65,7 +74,7 @@ export const defaultConfig: FutbolConfig = {
     red: { name: 'Kırmızı', color: '#e53935', keywords: ['1', 'kırmızı', 'kirmizi'] },
     blue: { name: 'Mavi', color: '#1e88e5', keywords: ['2', 'mavi'] },
   },
-  match: { halfSeconds: 180, halftimeSeconds: 30, goldenGoalSeconds: 60, endScreenSeconds: 15 },
+  match: { halfSeconds: 180, halftimeSeconds: 30, goldenGoalSeconds: 60, endScreenSeconds: 15, playersPerTeam: 11 },
   actions: {
     shot: { minCoins: 1, chance: 15 },
     hardShot: { minCoins: 10, chance: 35 },
@@ -77,7 +86,9 @@ export const defaultConfig: FutbolConfig = {
     queueLimit: 8,
     durationMs: 2500,
     freeKickDurationMs: 4500,
+    chatShot: { words: ['şut', 'sut'], chance: 12, cooldownSeconds: 30 },
+    header: { chance: 30 },
   },
   pressure: { likesToFill: 300, autoAttackChance: 20, coinValue: 10, shareBonus: 30 },
-  crowd: { standCapacity: 20, cheerWords: ['gol', 'hadi', 'vur'], cheerCooldownSeconds: 3 },
+  crowd: { standCapacity: 40, cheerWords: ['gol', 'hadi', 'vur'], cheerCooldownSeconds: 3 },
 };
