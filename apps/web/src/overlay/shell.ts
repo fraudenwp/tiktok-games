@@ -283,6 +283,7 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
     avatarCanvas,
     underlay,
     sound,
+    volume: opts.muted ? 0 : opts.volume,
     ticker,
     pixelRatio: () => ratio,
   };

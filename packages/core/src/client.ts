@@ -22,6 +22,8 @@ export interface OverlayShell {
    */
   underlay(el: HTMLElement, rect: { x: number; y: number; w: number; h: number }): () => void;
   sound(id: string): void;
+  /** Overlay volume 0..1 (0 when muted via ?muted=1); games that synthesize their own audio use it. */
+  volume: number;
   ticker(text: string): void;
   /** Device pixels per stage pixel (sharp rendering when the source is bigger than 1080x1920); 3D scenes should follow it. */
   pixelRatio(): number;
