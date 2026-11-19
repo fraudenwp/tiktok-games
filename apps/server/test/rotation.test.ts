@@ -36,6 +36,6 @@ describe('game rotation', () => {
   });
 
   it('reports the remaining time', () => {
-    expect(secondsUntilSwitch(DEFAULT_ROTATION, 0, 'futbol', min(5))).toBe(15 * 60);
+    expect(secondsUntilSwitch(DEFAULT_ROTATION, 0, 'halay', min(5))).toBe(15 * 60);
   });
 });

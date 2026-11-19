@@ -27,6 +27,10 @@ function matchSummary(r: Record<string, unknown>): string {
     const winner = r.winner as { user: { nickname: string }; score: number } | null;
     return `${r.round}. sefer · ${r.caught}/${r.thrown} simit kapıldı${winner ? ` · Kral: ${winner.user.nickname} (${winner.score})` : ''}`;
   }
+  if (typeof r.joins === 'number' && typeof r.totalCoins === 'number') {
+    const head = r.head as { user: { nickname: string }; coins: number } | null;
+    return `${r.round}. düğün · ${r.joins} kişi halayda · ${r.totalCoins} coin${head ? ` · Halaybaşı: ${head.user.nickname}` : ''}`;
+  }
   if (typeof r.totalCoins === 'number') return `${r.totalCoins} coin`;
   return JSON.stringify(r).slice(0, 80);
 }
