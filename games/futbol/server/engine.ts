@@ -407,7 +407,8 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     ctx.sound('whistle');
     if (winner) say(LINES.fulltimeWin, winner);
     else say(LINES.fulltimeDraw, 'red');
-    void ctx.store.saveMatchResult(result);
+    // an empty 0-0 with no gifts (nobody watching) is not worth a history row
+    if (s.goals.length > 0 || supporters.length > 0) void ctx.store.saveMatchResult(result);
     if (winner) {
       const id = `team:${winner}`;
       void ctx.store

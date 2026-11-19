@@ -424,7 +424,8 @@ export function createSimit(ctx: GameContext<SimitConfig>, restored?: SimitState
     ctx.sound('horn');
     if (result.winner) say(LINES.end, result.winner.user, { puan: result.winner.score });
     else say(LINES.endEmpty);
-    void ctx.store.saveMatchResult(result);
+    // voyages nobody played in are not worth a history row
+    if (result.thrown > 0 || result.caught > 0) void ctx.store.saveMatchResult(result);
     const writes = top.map((g) => ctx.store.addLeaderboard('simit', g.user, g.score));
     if (result.winner) writes.push(ctx.store.addLeaderboard('round_wins', result.winner.user, 1));
     void Promise.all(writes).then(refreshBoard);
