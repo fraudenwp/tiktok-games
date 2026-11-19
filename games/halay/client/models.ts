@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { canvasTexture, merge, paint, place, vertexColored, type Geo } from '../../shared/geo';
+import { createCharacter, headParts, type Look, type Wardrobe } from '../../shared/people';
+
+export { createCharacter, disposeCharacterAssets, LOOK_COUNT, type CharacterModel } from '../../shared/people';
 
 /*
  * Procedural models for "Mahalle Düğünü": dancers in many outfits, the bride and groom, the davul
@@ -7,177 +10,19 @@ import { canvasTexture, merge, paint, place, vertexColored, type Geo } from '../
  * Sizes are in metres for a 1.75 m person; the scene scales characters up.
  */
 
-const SKINS = [0xe8b896, 0xd9a77c, 0xc68d62, 0xf0c9a5, 0xb57c55];
-const HAIRS = [0x1b1410, 0x3b2617, 0x5a3a22, 0x6e6e6e, 0x231a12];
-const MALE_TOPS = [0xf4f4f0, 0x9cc3e6, 0x8e2b25, 0x2c3e66, 0x4f6b3a, 0xe8d9b0, 0xd46a1f, 0x5d4037];
-const MALE_BOTTOMS = [0x1d1f24, 0x4a4f57, 0x2b3550, 0x3a2e26];
-const VESTS = [null, 0x1a1a1a, 0x5b3a1e, null, 0x6b1f2a, 0x263238];
-const DRESSES = [0xc62828, 0x7b1fa2, 0x00897b, 0x1565c0, 0xd81b60, 0xef6c00, 0xf9a825, 0x2e7d32, 0x6a1b9a, 0xad1457];
-const SCARVES = [null, 0xffffff, 0xf8bbd0, null, 0xffe082, 0x80deea, null, 0xc5e1a5];
 const GOLD = 0xd4af37;
 
-export const LOOK_COUNT = 24;
-
-interface Look {
-  female: boolean;
-  skin: number;
-  hair: number;
-  top: number;
-  bottom: number;
-  vest: number | null;
-  scarf: number | null;
-  mustache: boolean;
-}
-
-function lookFor(i: number): Look {
-  const female = i % 2 === 1;
-  const k = Math.floor(i / 2);
-  return {
-    female,
-    skin: SKINS[(i * 3) % SKINS.length],
-    hair: HAIRS[(k * 2 + i) % HAIRS.length],
-    top: female ? DRESSES[k % DRESSES.length] : MALE_TOPS[k % MALE_TOPS.length],
-    bottom: MALE_BOTTOMS[(k * 3) % MALE_BOTTOMS.length],
-    vest: female ? null : VESTS[k % VESTS.length],
-    scarf: female ? SCARVES[(k * 5) % SCARVES.length] : null,
-    mustache: !female && k % 3 !== 1,
-  };
-}
-
-/** Sphere cap without the face side (for headscarves that leave the face visible). */
-function backCap(r: number, open: number, thetaLength = Math.PI): Geo {
-  return new THREE.SphereGeometry(r, 18, 12, Math.PI / 2 + open, Math.PI * 2 - open * 2, 0, thetaLength);
-}
-
-function headParts(l: Look, y: number): Geo[] {
-  const parts: Geo[] = [
-    paint(place(new THREE.CylinderGeometry(0.06, 0.065, 0.12, 10), 0, y - 0.15, 0), l.skin),
-    paint(place(new THREE.SphereGeometry(0.13, 18, 14), 0, y, 0, [0, 0, 0], [0.95, 1.06, 1]), l.skin),
-    paint(place(new THREE.SphereGeometry(0.026, 8, 6), 0, y - 0.01, 0.126), l.skin),
-    paint(place(new THREE.SphereGeometry(0.019, 8, 6), 0.046, y + 0.022, 0.112), 0x111111),
-    paint(place(new THREE.SphereGeometry(0.019, 8, 6), -0.046, y + 0.022, 0.112), 0x111111),
-    paint(place(new THREE.CapsuleGeometry(0.012, 0.04, 2, 6), 0.046, y + 0.06, 0.112, [0, 0, Math.PI / 2]), l.hair),
-    paint(place(new THREE.CapsuleGeometry(0.012, 0.04, 2, 6), -0.046, y + 0.06, 0.112, [0, 0, Math.PI / 2]), l.hair),
-  ];
-  if (l.female) {
-    parts.push(paint(place(new THREE.SphereGeometry(0.022, 8, 6), 0, y - 0.065, 0.112, [0, 0, 0], [1.4, 0.6, 0.8]), 0xb03040));
-    if (l.scarf !== null) {
-      parts.push(
-        paint(place(backCap(0.15, 0.62), 0, y + 0.01, -0.004, [0, 0, 0], [1.03, 1.1, 1.05]), l.scarf),
-        paint(place(new THREE.CylinderGeometry(0.11, 0.2, 0.16, 16), 0, y - 0.15, -0.01), l.scarf),
-      );
-    } else {
-      parts.push(
-        paint(place(new THREE.SphereGeometry(0.138, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, y + 0.01, -0.01), l.hair),
-        paint(place(new THREE.CapsuleGeometry(0.1, 0.24, 4, 10), 0, y - 0.13, -0.08, [0, 0, 0], [1.1, 1, 0.7]), l.hair),
-      );
-    }
-  } else {
-    parts.push(paint(place(new THREE.SphereGeometry(0.137, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, y + 0.012, -0.012), l.hair));
-    if (l.mustache) parts.push(paint(place(new THREE.CapsuleGeometry(0.016, 0.07, 2, 6), 0, y - 0.045, 0.123, [0, 0, Math.PI / 2]), l.hair));
-  }
-  return parts;
-}
-
-interface LookAssets {
-  torso: Geo;
-  arm: Geo;
-  leg: Geo;
-}
-
-const lookCache = new Map<number, LookAssets>();
-
-function lookAssets(i: number): LookAssets {
-  const hit = lookCache.get(i);
-  if (hit) return hit;
-  const l = lookFor(i);
-  const torso: Geo[] = headParts(l, 1.75);
-  if (l.female) {
-    torso.push(
-      paint(place(new THREE.CapsuleGeometry(0.175, 0.3, 4, 14), 0, 1.33, 0, [0, 0, 0], [1, 1, 0.74]), l.top),
-      paint(place(new THREE.CylinderGeometry(0.185, 0.37, 0.66, 18), 0, 0.8, 0), l.top),
-      paint(place(new THREE.CylinderGeometry(0.183, 0.183, 0.05, 18), 0, 1.13, 0, [0, 0, 0], [1, 1, 0.78]), GOLD),
-      paint(place(new THREE.TorusGeometry(0.07, 0.012, 6, 16), 0, 1.47, 0.11, [0.25, 0, 0]), GOLD),
-    );
-  } else {
-    torso.push(
-      paint(place(new THREE.CapsuleGeometry(0.17, 0.1, 4, 14), 0, 0.98, 0, [0, 0, 0], [1.2, 1, 0.82]), l.bottom),
-      paint(place(new THREE.CapsuleGeometry(0.2, 0.36, 4, 14), 0, 1.3, 0, [0, 0, 0], [1.05, 1, 0.74]), l.top),
-      paint(place(new THREE.CylinderGeometry(0.19, 0.19, 0.05, 16), 0, 1.08, 0, [0, 0, 0], [1.08, 1, 0.8]), 0x2a1a10),
-    );
-    if (l.vest !== null) torso.push(paint(place(new THREE.CapsuleGeometry(0.205, 0.26, 4, 14), 0, 1.33, -0.004, [0, 0, 0], [1.08, 1, 0.78]), l.vest));
-  }
-  const arm: Geo[] = [
-    paint(place(new THREE.CapsuleGeometry(0.06, 0.24, 4, 8), 0, -0.16, 0), l.top),
-    paint(place(new THREE.CapsuleGeometry(0.05, 0.22, 4, 8), 0, -0.43, 0), l.female ? l.top : l.skin),
-    paint(place(new THREE.SphereGeometry(0.052, 10, 8), 0, -0.6, 0), l.skin),
-  ];
-  const leg: Geo[] = l.female
-    ? [
-        paint(place(new THREE.CapsuleGeometry(0.055, 0.7, 4, 8), 0, -0.47, 0), l.skin),
-        paint(place(new THREE.BoxGeometry(0.1, 0.07, 0.22), 0, -0.9, 0.04), 0x5a1010),
-      ]
-    : [
-        paint(place(new THREE.CapsuleGeometry(0.075, 0.72, 4, 8), 0, -0.45, 0), l.bottom),
-        paint(place(new THREE.BoxGeometry(0.11, 0.08, 0.25), 0, -0.9, 0.04), 0x111111),
-      ];
-  const a = { torso: merge(torso), arm: merge(arm), leg: merge(leg) };
-  lookCache.set(i, a);
-  return a;
-}
-
-let sharedMaterial: THREE.MeshStandardMaterial | null = null;
-export const characterMaterial = () => (sharedMaterial ??= vertexColored({ roughness: 0.75 }));
-
-let mendilAssets: { geo: Geo; mat: THREE.Material } | null = null;
-function mendil() {
-  mendilAssets ??= {
-    geo: new THREE.PlaneGeometry(0.4, 0.4, 4, 4).translate(0.2, -0.2, 0),
-    mat: new THREE.MeshStandardMaterial({ color: 0xd50000, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x330000 }),
-  };
-  return mendilAssets;
-}
-
-export interface CharacterModel {
-  root: THREE.Group;
-  /** Moves up/down and leans; everything hangs off it. */
-  body: THREE.Group;
-  /** [+x side, -x side] shoulder pivots; arms hang down (-y) at rotation 0. */
-  arms: [THREE.Group, THREE.Group];
-  /** [+x side, -x side] hip pivots. */
-  legs: [THREE.Group, THREE.Group];
-  /** Red handkerchief in the +x hand (only the halaybaşı shows it). */
-  mendil: THREE.Mesh;
-}
-
-/** A person built from the merged look parts: 1 torso + 2 arms + 2 legs (5 draw calls). */
-export function createCharacter(lookIndex: number): CharacterModel {
-  const a = lookAssets(((lookIndex % LOOK_COUNT) + LOOK_COUNT) % LOOK_COUNT);
-  const mat = characterMaterial();
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const torso = new THREE.Mesh(a.torso, mat);
-  torso.castShadow = true;
-  body.add(torso);
-  const limb = (geo: Geo, x: number, y: number) => {
-    const g = new THREE.Group();
-    g.position.set(x, y, 0);
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    g.add(m);
-    body.add(g);
-    return g;
-  };
-  const arms: [THREE.Group, THREE.Group] = [limb(a.arm, 0.25, 1.5), limb(a.arm, -0.25, 1.5)];
-  const legs: [THREE.Group, THREE.Group] = [limb(a.leg, 0.1, 0.95), limb(a.leg, -0.1, 0.95)];
-  const m = mendil();
-  const cloth = new THREE.Mesh(m.geo, m.mat);
-  cloth.position.set(0, -0.62, 0);
-  cloth.visible = false;
-  arms[0].add(cloth);
-  return { root, body, arms, legs, mendil: cloth };
-}
+/** Wedding-guest outfits for the halay. */
+export const HALAY_WARDROBE: Wardrobe = {
+  id: 'halay',
+  maleTops: [0xf4f4f0, 0x9cc3e6, 0x8e2b25, 0x2c3e66, 0x4f6b3a, 0xe8d9b0, 0xd46a1f, 0x5d4037],
+  maleBottoms: [0x1d1f24, 0x4a4f57, 0x2b3550, 0x3a2e26],
+  vests: [null, 0x1a1a1a, 0x5b3a1e, null, 0x6b1f2a, 0x263238],
+  dresses: [0xc62828, 0x7b1fa2, 0x00897b, 0x1565c0, 0xd81b60, 0xef6c00, 0xf9a825, 0x2e7d32, 0x6a1b9a, 0xad1457],
+  scarves: [null, 0xffffff, 0xf8bbd0, null, 0xffe082, 0x80deea, null, 0xc5e1a5],
+  maleBelt: 0x2a1a10,
+  femaleBelt: GOLD,
+};
 
 // ---------------------------------------------------------------------------------------------
 // Bride, groom and the band
@@ -199,7 +44,7 @@ export function createCouple(): CoupleModel {
   const keep = <T extends { dispose(): void }>(x: T): T => (disposables.push(x), x);
   const mat = keep(vertexColored({ roughness: 0.7 }));
 
-  const brideLook: Look = { female: true, skin: 0xf0c9a5, hair: 0x3b2617, top: 0xffffff, bottom: 0, vest: null, scarf: null, mustache: false };
+  const brideLook: Look = { female: true, skin: 0xf0c9a5, hair: 0x3b2617, top: 0xffffff, bottom: 0, vest: null, scarf: null, mustache: false, belt: GOLD, apron: null, headband: null };
   const brideParts: Geo[] = [
     ...headParts(brideLook, 1.75),
     paint(place(new THREE.CapsuleGeometry(0.17, 0.3, 4, 14), 0, 1.33, 0, [0, 0, 0], [1, 1, 0.74]), 0xfdfdfd),
@@ -226,7 +71,7 @@ export function createCouple(): CoupleModel {
   veil.position.set(0, 1.16, -0.12);
   bride.add(veil);
 
-  const groomLook: Look = { female: false, skin: 0xd9a77c, hair: 0x1b1410, top: 0x15151a, bottom: 0x15151a, vest: null, scarf: null, mustache: true };
+  const groomLook: Look = { female: false, skin: 0xd9a77c, hair: 0x1b1410, top: 0x15151a, bottom: 0x15151a, vest: null, scarf: null, mustache: true, belt: 0x111111, apron: null, headband: null };
   const groomParts: Geo[] = [
     ...headParts(groomLook, 1.78),
     paint(place(new THREE.CapsuleGeometry(0.2, 0.4, 4, 14), 0, 1.32, 0, [0, 0, 0], [1.08, 1, 0.76]), 0x15151a),
@@ -298,7 +143,7 @@ export interface MusicianModel {
 
 /** Davul player: big double-headed drum on the chest, mallet in one hand, switch in the other. */
 export function createDavulcu(): MusicianModel {
-  const c = createCharacter(2);
+  const c = createCharacter(2, HALAY_WARDROBE);
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => (disposables.push(x), x);
   const mat = keep(vertexColored({ roughness: 0.6 }));
@@ -354,7 +199,7 @@ export function createDavulcu(): MusicianModel {
 
 /** Zurna player: the conical reed pipe held up to the mouth, swaying with the tune. */
 export function createZurnaci(): MusicianModel {
-  const c = createCharacter(6);
+  const c = createCharacter(6, HALAY_WARDROBE);
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => (disposables.push(x), x);
   const zurna = new THREE.Mesh(
@@ -626,21 +471,4 @@ export function createWeddingSet(): WeddingSet {
     },
     dispose: () => disposables.forEach((d) => d.dispose()),
   };
-}
-
-/** Disposes the shared character assets (when the game unmounts). */
-export function disposeCharacterAssets() {
-  lookCache.forEach((a) => {
-    a.torso.dispose();
-    a.arm.dispose();
-    a.leg.dispose();
-  });
-  lookCache.clear();
-  sharedMaterial?.dispose();
-  sharedMaterial = null;
-  if (mendilAssets) {
-    mendilAssets.geo.dispose();
-    mendilAssets.mat.dispose();
-    mendilAssets = null;
-  }
 }

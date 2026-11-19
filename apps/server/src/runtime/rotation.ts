@@ -9,6 +9,7 @@ export const DEFAULT_ROTATION: Rotation = {
   enabled: true,
   items: [
     { gameId: 'halay', minutes: 20 },
+    { gameId: 'horon', minutes: 20 },
     { gameId: 'futbol', minutes: 20 },
     { gameId: 'simit', minutes: 15 },
   ],

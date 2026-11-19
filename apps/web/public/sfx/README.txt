@@ -31,3 +31,10 @@ Mahalle Düğünü (halay):
                    Kaynak gösterme zorunlu: yayın açıklamasına / profile "Müzik: klankbeeld · freesound.org (CC BY 4.0)" yazın.
                    Başka bir parçayla değiştirirsen lisansının canlı yayına izin verdiğinden emin ol.
   Efektler (altın, para, fişek, alkış, "hey") dosyasız, tarayıcıda üretilir.
+
+Yayla Horonu (horon):
+  horon-muzik.mp3  arka plan müziği (döngüde çalar, horonun hızına göre hızlanır)
+                   Kaynak: Rizeli Sadık (Sadık Aynacı) - "Erkek Kadın Oyun Havası", kemençe,
+                   https://archive.org/details/RizeliSadik-ErkekKadinOyunHavasi — kamu malı (public domain).
+                   Yoksa ayak vuruşu + el çırpma çalar. İstediğin horonla aynı adla değiştirebilirsin.
+  Efektler (kemençe nağmesi, tulum, hamsi, fişek, "hoppa") dosyasız, tarayıcıda üretilir.
