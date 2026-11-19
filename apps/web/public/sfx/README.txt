@@ -15,4 +15,11 @@ Ortak / futbol:
 _template:
   coin.mp3     hediye
 
+Simit Kapmaca:
+  gull.mp3     martı katıldı / simit kaptı
+  throw.mp3    simit atıldı
+  splash.mp3   simit suya düştü
+  horn.mp3     vapur düdüğü (sefer başı / sonu)
+  coin.mp3     altın simit
+
 Telifsiz ses kaynakları: freesound.org (CC0 filtresi), pixabay.com/sound-effects

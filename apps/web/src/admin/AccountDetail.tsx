@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { LeaderboardEntry } from '@canli/core';
 import { StatusBadge } from './Accounts';
-import { api, post, useEventLog, useGames, useStatuses, type Account } from './api';
+import { api, post, useEventLog, useGames, useStatuses, type Account, type GameInfo, type Rotation } from './api';
 import { ConfigForm } from './ConfigForm';
 import { Simulator } from './Simulator';
 
@@ -25,6 +25,74 @@ function matchSummary(r: Record<string, unknown>): string {
   if (score && names) return `${names.red} ${score.red} - ${score.blue} ${names.blue}`;
   if (typeof r.totalCoins === 'number') return `${r.totalCoins} coin`;
   return JSON.stringify(r).slice(0, 80);
+}
+
+/** Automatic game playlist: each game runs for N minutes, switching at the next round break. */
+function RotationEditor(props: {
+  account: Account;
+  games: GameInfo[];
+  next: { gameId: string; inSec: number } | null | undefined;
+  onSaved: (a: Account) => void;
+  onError: (m: string) => void;
+}) {
+  const { account, games, next } = props;
+  const [rot, setRot] = useState<Rotation>(account.rotation);
+  const [saved, setSaved] = useState('');
+  useEffect(() => setRot(account.rotation), [account.id, JSON.stringify(account.rotation)]);
+  const name = (gameId: string) => games.find((g) => g.id === gameId)?.name ?? gameId;
+  const setItem = (i: number, patch: Partial<Rotation['items'][number]>) =>
+    setRot({ ...rot, items: rot.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) });
+
+  const save = async () => {
+    try {
+      const a = await api<Account>(`/api/accounts/${account.id}/rotation`, { method: 'PUT', body: rot });
+      props.onSaved(a);
+      setSaved('Kaydedildi');
+    } catch (e) {
+      props.onError((e as Error).message);
+    }
+  };
+
+  return (
+    <section className="card">
+      <h3>Otomatik oyun sırası</h3>
+      <label className="row small">
+        <input type="checkbox" checked={rot.enabled} onChange={(e) => setRot({ ...rot, enabled: e.target.checked })} /> Oyunlar sırayla kendiliğinden değişsin
+      </label>
+      {rot.items.map((it, i) => (
+        <div className="row" key={i}>
+          <span className="muted">{i + 1}.</span>
+          <select value={it.gameId} onChange={(e) => setItem(i, { gameId: e.target.value })}>
+            {games.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+          <input type="number" min={3} max={240} value={it.minutes} onChange={(e) => setItem(i, { minutes: Number(e.target.value) })} style={{ width: 80 }} />
+          <span className="muted small">dk</span>
+          <button className="ghost" disabled={rot.items.length <= 1} onClick={() => setRot({ ...rot, items: rot.items.filter((_, j) => j !== i) })}>
+            ✕
+          </button>
+        </div>
+      ))}
+      <div className="row">
+        <button
+          className="ghost"
+          disabled={rot.items.length >= 10}
+          onClick={() => setRot({ ...rot, items: [...rot.items, { gameId: games[0]?.id ?? 'futbol', minutes: 15 }] })}
+        >
+          + Oyun ekle
+        </button>
+        <button onClick={save}>Kaydet</button>
+        {saved && <span className="muted small">{saved}</span>}
+      </div>
+      <p className="muted small">
+        Süre dolunca oyun maç/sefer arasında değişir (en fazla 5 dk bekler). Yayın kapalıyken sıra ilerlemez.
+        {next && rot.enabled && ` Sıradaki: ${name(next.gameId)} · ${Math.ceil(next.inSec / 60)} dk sonra.`}
+      </p>
+    </section>
+  );
 }
 
 export function AccountDetail({ id }: { id: string }) {
@@ -114,6 +182,9 @@ export function AccountDetail({ id }: { id: string }) {
             {status.summary || '—'} · 👁 {status.viewers}
           </p>
         )}
+        {status?.waiting && (
+          <p className="muted small">⏸ Yayın bekleniyor: oyun duraklatıldı, yayın açılınca kendiliğinden devam eder. Simülatör kullanırsan 30 dakika boyunca oyun çalışır.</p>
+        )}
         {status?.error && <p className="error small">{status.error}</p>}
         <div className="row">
           {account.isActive ? (
@@ -192,6 +263,8 @@ export function AccountDetail({ id }: { id: string }) {
               ))}
             </div>
           </section>
+
+          <RotationEditor account={account} games={games} next={status?.nextGame} onSaved={setAccount} onError={setError} />
 
           <section className="card">
             <h3>Simülatör</h3>

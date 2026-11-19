@@ -78,6 +78,12 @@ export function Accounts() {
                   👁 {s.viewers} izleyici {s.crowd && <span className="badge crowd">Kalabalık modu</span>}
                 </div>
               )}
+              {s?.nextGame && !s.waiting && (
+                <div className="muted small">
+                  ⏭ Sıradaki: {gameName(s.nextGame.gameId)} · {Math.ceil(s.nextGame.inSec / 60)} dk
+                </div>
+              )}
+              {s?.waiting && <div className="muted small">⏸ Yayın bekleniyor, oyun duraklatıldı (yayın açılınca kendiliğinden devam eder)</div>}
               {s?.error && <div className="error small">{s.error}</div>}
               <div className="row">
                 <a className="button" href={`#/a/${a.id}`}>

@@ -31,6 +31,8 @@ export const accounts = pgTable('accounts', {
   activeGameId: text('active_game_id').notNull().default('futbol'),
   isActive: boolean('is_active').notNull().default(false),
   tiktokEnabled: boolean('tiktok_enabled').notNull().default(true),
+  /** Automatic game playlist; null = the default rotation (see runtime/rotation.ts). */
+  rotation: jsonb('rotation').$type<{ enabled: boolean; items: { gameId: string; minutes: number }[] }>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

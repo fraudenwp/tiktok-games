@@ -79,6 +79,8 @@ export interface GameInstance<State = unknown, View = State> {
   serialize?(): State;
   /** Short one-line summary for the admin account card (e.g. "Kırmızı 2-1 Mavi 34'"). */
   getSummary?(): string;
+  /** True between rounds (e.g. on the results screen): a good moment for the automatic game rotation. Default: always. */
+  isAtBreak?(): boolean;
   /** start / pause / resume / reset plus game specific commands. */
   onAdminCommand(cmd: string, payload?: unknown): void;
   onConfigChange(config: unknown): void;

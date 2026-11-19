@@ -31,7 +31,11 @@ export class RuntimeManager {
       log: opts.log,
       onRaw: (id, raw) => this.runtimes.get(id)?.ingest(raw, 'tiktok'),
     });
-    this.simulator = new Simulator((id, raw) => this.runtimes.get(id)?.ingest(raw, 'sim'));
+    this.simulator = new Simulator((id, raw) => {
+      const rt = this.runtimes.get(id);
+      rt?.markSimActivity();
+      rt?.ingest(raw, 'sim');
+    });
   }
 
   get(accountId: string): AccountRuntime | undefined {
@@ -90,6 +94,14 @@ export class RuntimeManager {
     }
   }
 
+  /** Hands-free mode: games follow the stream (paused while offline, resumed when live). */
+  syncLive(): void {
+    for (const rt of this.runtimes.values()) {
+      rt.updateLive(this.connections.get(rt.account.id)?.status === 'connected');
+      void rt.tickRotation();
+    }
+  }
+
   statuses(): AccountStatus[] {
     return [...this.runtimes.values()].map((rt) => {
       const src = this.connections.get(rt.account.id);
@@ -102,6 +114,8 @@ export class RuntimeManager {
         viewers: src?.viewers ?? 0,
         summary: rt.host.summary(),
         crowd: this.simulator.isCrowd(rt.account.id),
+        waiting: rt.autoPaused,
+        nextGame: rt.rotationInfo(),
       };
     });
   }

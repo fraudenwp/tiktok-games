@@ -29,6 +29,10 @@ export interface AccountStatus {
   viewers: number;
   summary: string;
   crowd: boolean;
+  /** Game auto-paused because the stream is offline (resumes by itself when it goes live). */
+  waiting: boolean;
+  /** Automatic game rotation: the next game and seconds until it is due (switches at the next round break). */
+  nextGame: { gameId: string; inSec: number } | null;
 }
 
 export interface LoggedEvent {

@@ -9,12 +9,14 @@ const params = new URLSearchParams(location.search);
 const token = location.pathname.split('/').filter(Boolean)[1] ?? params.get('token') ?? '';
 const transparent = params.get('transparent') === '1';
 
+// The Pixi stage is always transparent so games can put a 3D canvas underneath (shell.underlay);
+// the page background provides the default backdrop.
+document.body.style.background = transparent ? 'transparent' : '#0b1220';
 const app = new Application();
 await app.init({
   width: 1080,
   height: 1920,
-  background: 0x0b1220,
-  backgroundAlpha: transparent ? 0 : 1,
+  backgroundAlpha: 0,
   antialias: true,
   resolution: 1,
 });

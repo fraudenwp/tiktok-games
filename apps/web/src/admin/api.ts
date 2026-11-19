@@ -9,8 +9,14 @@ export interface Account {
   activeGameId: string;
   isActive: boolean;
   tiktokEnabled: boolean;
+  rotation: Rotation;
   overlayUrl: string;
   createdAt: string;
+}
+
+export interface Rotation {
+  enabled: boolean;
+  items: { gameId: string; minutes: number }[];
 }
 
 export interface JsonSchema {

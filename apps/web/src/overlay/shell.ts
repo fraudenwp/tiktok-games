@@ -22,22 +22,74 @@ function initials(name: string): string {
   return chars.toLocaleUpperCase('tr-TR');
 }
 
+const images = new Map<string, Promise<HTMLImageElement | null>>();
 const textures = new Map<string, Promise<Texture | null>>();
 
 /** Loads avatars through the same-origin /avatar proxy; null if it can't be loaded. */
-function loadTexture(avatarUrl: string): Promise<Texture | null> {
-  let p = textures.get(avatarUrl);
+function loadImage(avatarUrl: string): Promise<HTMLImageElement | null> {
+  let p = images.get(avatarUrl);
   if (!p) {
-    p = new Promise<Texture | null>((resolve) => {
+    p = new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(Texture.from(img));
+      img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = `/avatar?u=${encodeURIComponent(avatarUrl)}`;
     });
+    images.set(avatarUrl, p);
+  }
+  return p;
+}
+
+function loadTexture(avatarUrl: string): Promise<Texture | null> {
+  let p = textures.get(avatarUrl);
+  if (!p) {
+    p = loadImage(avatarUrl).then((img) => (img ? Texture.from(img) : null));
     textures.set(avatarUrl, p);
   }
   return p;
+}
+
+const avatarColor = (user: AvatarUser) => PALETTE[hash(user.uniqueId || user.nickname) % PALETTE.length];
+
+function avatarCanvas(user: AvatarUser, size: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d')!;
+  const r = size / 2;
+  const ring = Math.max(2, size * 0.05);
+  const paint = (img: HTMLImageElement | null) => {
+    g.clearRect(0, 0, size, size);
+    g.save();
+    g.beginPath();
+    g.arc(r, r, r - ring / 2, 0, Math.PI * 2);
+    g.clip();
+    if (img) {
+      g.drawImage(img, 0, 0, size, size);
+    } else {
+      g.fillStyle = `#${avatarColor(user).toString(16).padStart(6, '0')}`;
+      g.fillRect(0, 0, size, size);
+      g.fillStyle = '#ffffff';
+      g.font = `bold ${Math.round(size * 0.38)}px Arial`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(initials(user.nickname || user.uniqueId || '?'), r, r * 1.06);
+    }
+    g.restore();
+    g.lineWidth = ring;
+    g.strokeStyle = '#ffffff';
+    g.beginPath();
+    g.arc(r, r, r - ring / 2, 0, Math.PI * 2);
+    g.stroke();
+  };
+  paint(null);
+  const loaded = user.avatarUrl
+    ? loadImage(user.avatarUrl).then((img) => {
+        if (img) paint(img);
+        return !!img;
+      })
+    : Promise.resolve(false);
+  return { canvas, loaded };
 }
 
 export interface ShellHandle {
@@ -59,7 +111,7 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
   function avatar(user: AvatarUser, size: number): Container {
     const c = new Container();
     const r = size / 2;
-    const bg = new Graphics().circle(r, r, r).fill({ color: PALETTE[hash(user.uniqueId || user.nickname) % PALETTE.length] });
+    const bg = new Graphics().circle(r, r, r).fill({ color: avatarColor(user) });
     const label = new Text({
       text: initials(user.nickname || user.uniqueId || '?'),
       style: { fill: 0xffffff, fontSize: Math.round(size * 0.38), fontWeight: 'bold', fontFamily: 'Arial' },
@@ -191,6 +243,34 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
     }
   });
 
+  // --- underlays (e.g. a three.js canvas below the transparent Pixi stage) --
+  const underlays = new Map<HTMLElement, { x: number; y: number; w: number; h: number }>();
+  app.canvas.style.position = 'relative';
+  app.canvas.style.zIndex = '1';
+  function layoutUnderlays() {
+    const box = app.canvas.getBoundingClientRect();
+    const s = box.width / 1080;
+    for (const [el, r] of underlays) {
+      el.style.left = `${box.left + r.x * s}px`;
+      el.style.top = `${box.top + r.y * s}px`;
+      el.style.width = `${r.w * s}px`;
+      el.style.height = `${r.h * s}px`;
+    }
+  }
+  window.addEventListener('resize', layoutUnderlays);
+  function underlay(el: HTMLElement, rect: { x: number; y: number; w: number; h: number }) {
+    el.style.position = 'fixed';
+    el.style.zIndex = '0';
+    el.style.pointerEvents = 'none';
+    document.body.appendChild(el);
+    underlays.set(el, rect);
+    layoutUnderlays();
+    return () => {
+      underlays.delete(el);
+      el.remove();
+    };
+  }
+
   const api: OverlayShell = {
     app,
     root,
@@ -198,6 +278,8 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
     height: 1920,
     safe: SAFE,
     avatar,
+    avatarCanvas,
+    underlay,
     sound,
     ticker,
   };

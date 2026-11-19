@@ -11,7 +11,10 @@ export interface SourceHooks {
   rawLog?: (type: string, data: unknown) => void;
 }
 
-const OFFLINE_RETRY_MS = 60_000;
+/** How often an offline streamer is re-checked (the live check happens before signing, so it doesn't use Euler quota). */
+const OFFLINE_RETRY_MS = 30_000;
+/** A connected socket that delivers nothing (not even viewer counts) for this long is considered dead. */
+const STALL_MS = 150_000;
 const MIN_RATE_LIMIT_WAIT_MS = 60_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
 
@@ -24,6 +27,8 @@ export class TikTokSource {
   private conn: TikTokLiveConnection | null = null;
   private attempt = 0;
   private retryTimer?: NodeJS.Timeout;
+  private watchdog?: NodeJS.Timeout;
+  private lastMessageAt = 0;
   private stopped = false;
 
   constructor(
@@ -50,6 +55,8 @@ export class TikTokSource {
       this.status = 'connected';
       this.error = undefined;
       this.attempt = 0;
+      this.lastMessageAt = Date.now();
+      this.startWatchdog(conn);
       this.hooks.log.info(`connected to @${this.username}`);
     } catch (err) {
       if (this.conn !== conn) return;
@@ -58,9 +65,23 @@ export class TikTokSource {
     }
   }
 
+  /** Reconnects a socket that went silent without a disconnect event. */
+  private startWatchdog(conn: TikTokLiveConnection) {
+    clearInterval(this.watchdog);
+    this.watchdog = setInterval(() => {
+      if (this.conn !== conn || this.status !== 'connected') return;
+      if (Date.now() - this.lastMessageAt < STALL_MS) return;
+      this.hooks.log.warn(`@${this.username}: no data for ${STALL_MS / 1000}s, reconnecting`);
+      this.dropConnection();
+      this.status = 'reconnecting';
+      this.schedule(2000);
+    }, 30_000);
+  }
+
   async stop(): Promise<void> {
     this.stopped = true;
     this.clearRetry();
+    clearInterval(this.watchdog);
     this.status = 'disabled';
     const conn = this.conn;
     this.conn = null;
@@ -99,6 +120,7 @@ export class TikTokSource {
     const own = () => this.conn === conn && !this.stopped;
     const forward = (type: string, data: unknown, raw: () => RawLike) => {
       if (!own()) return;
+      this.lastMessageAt = Date.now();
       this.hooks.rawLog?.(type, data);
       try {
         this.hooks.onRaw(raw());
@@ -114,7 +136,9 @@ export class TikTokSource {
     conn.on(WebcastEvent.FOLLOW, (d) => forward('follow', d, () => adaptSocial('follow', d)));
     conn.on(WebcastEvent.SHARE, (d) => forward('share', d, () => adaptSocial('share', d)));
     conn.on(WebcastEvent.ROOM_USER, (d) => {
-      if (own()) this.viewers = viewerCount(d);
+      if (!own()) return;
+      this.lastMessageAt = Date.now();
+      this.viewers = viewerCount(d);
     });
     conn.on(WebcastEvent.STREAM_END, () => {
       if (!own()) return;
@@ -139,6 +163,7 @@ export class TikTokSource {
     const conn = this.conn;
     this.conn = null;
     this.viewers = 0;
+    clearInterval(this.watchdog);
     if (conn) {
       conn.removeAllListeners();
       conn.disconnect().catch(() => {});

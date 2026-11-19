@@ -5,7 +5,17 @@ TikTok LIVE yayınları için interaktif oyun platformu. İzleyiciler yorum, hed
 - Birden fazla TikTok hesabı aynı anda yayında olabilir. Her hesap aynı ya da farklı oyunu tamamen izole çalıştırır.
 - Oyunlar kodda eklenti olarak durur. Yeni oyun eklemek için bir klasör açıp `games/registry.ts`'e bir satır eklemek yeterli (bkz. [docs/yeni-oyun-ekleme.md](docs/yeni-oyun-ekleme.md)).
 - Ücretli servis yok. LLM, TTS ve ücretli API kullanılmıyor. TikTok bağlantısı `tiktok-live-connector` ile, Euler Stream'in ücretsiz topluluk limitleriyle çalışır.
-- İlk oyun: **Mahalle Maçı** (futbol). Şablon oyun: **Hediye Sayacı** (`games/_template`).
+- İlk oyun: **Mahalle Maçı**, 3D futbol:
+  - Sahne Three.js ile çiziliyor.
+  - Karakterlere izleyiciler atanıyor ve isimleri başlarının üstünde görünüyor.
+  - Tribünlerde taraftar avatarları oturuyor.
+  - Arayüz Pixi'de 2D ve sahnenin üstünde duruyor.
+- **Simit Kapmaca**, 3D Boğaz vapuru:
+  - Yorum yazan herkes martı olur ve isimli martısı vapurun etrafında uçar.
+  - Hediye simitçiye simit attırır. Coin arttıkça simit sayısı artar, 999+ coin "simit tepsisi" olur ve içinde altın simit çıkar.
+  - Beğeni martıyı hızlandırır, yorumda "kap" yazınca martı atılır.
+  - Seferin sonunda en çok simit kapan "Simit Kralı" olur.
+- Şablon oyun: **Hediye Sayacı** (`games/_template`), 2D.
 
 ## Mimari
 
@@ -122,6 +132,24 @@ Veritabanı uygulamayla aynı compose'da değil, Dokploy'da ayrı bir servis ola
 4. Process çıkar.
 
 Yeniden başlayınca aktif hesaplar tekrar bağlanır ve maçlar kaldığı yerden devam eder.
+
+## Elle müdahalesiz çalışma
+
+Hesabı bir kez **aktif** et. Sonrası kendiliğinden yürür:
+
+- **Yayın açılınca:** en geç ~30 sn içinde bağlanır. Oyun kaldığı yerden devam eder; yayın 10 dakikadan uzun kapalı kaldıysa yeni maç/sefer başlar.
+- **Yayın bitince:** oyun kendiliğinden duraklar; boş maçlar oynanmaz, kayıt şişmez. Panelde "⏸ Yayın bekleniyor" görünür.
+- **Maç ve seferler:** biri bitince yenisi kendiliğinden başlar. Günlük lider tablosu gece yarısı kendiliğinden sıfırlanır.
+- **Bağlantı sorunları:** kopma, imza limiti ya da sessizce donmuş bağlantı (2,5 dk hiç veri gelmezse) olursa beklenip yeniden bağlanılır.
+- **Sunucu yeniden başlarsa:** örneğin deploy ya da çökme sonrası, aktif hesaplar geri gelir, oyunlar son kaydedilen durumdan sürer. Beklenmeyen bir hata process'i düşürürse önce oyunlar kaydedilir; Dokploy container'ı yeniden başlatır.
+- **Admin kararları:** panelden elle duraklatırsan sistem bunu ezmez. Otomatik mod sadece yayın açılıp kapandığında devreye girer.
+- **Simülatörle deneme:** TikTok açık ama yayın kapalıyken simülatör kullanırsan oyun 30 dakika boyunca çalışır.
+- **Otomatik oyun sırası:** varsayılan olarak açık; 20 dk Mahalle Maçı, ardından 15 dk Simit Kapmaca, sonra baştan.
+  - Süre dolunca oyun maç ya da sefer arasında değişir (en fazla 5 dk daha bekler). Overlay URL'si aynı kalır, TikTok bağlantısı kopmaz.
+  - Yayın kapalıyken sıra ilerlemez.
+  - Sıra, süreler ve açma/kapama panelde hesabın detay sayfasındaki "Otomatik oyun sırası" bölümünden değiştirilir.
+  - Elle oyun değiştirirsen sıra o oyundan devam eder.
+- **Tur süreleri:** maç 2 × 3 dk (+30 sn devre arası, beraberlikte 1 dk altın gol), sefer 2 dk. Hepsi hesabın "Oyun ayarları" bölümünden değiştirilebilir.
 
 ## OBS ve TikTok LIVE Studio'ya ekleme
 

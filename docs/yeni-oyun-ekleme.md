@@ -104,6 +104,8 @@ export function createRenderer(): GameRenderer<View> {
 
 Kabuk ticker bandını, kombo göstergesini, sesleri ve yeniden bağlanmayı zaten yönetir.
 
+**3D oyunlar:** Pixi sahnesi her zaman şeffaftır. Bir three.js canvas'ını `shell.underlay(canvas, { x, y, w, h })` ile Pixi'nin altına, sahne koordinatlarında bir alana yerleştirin. 3D render'ı `app.ticker` içinden çağırın (tek döngü). Avatarlar için `shell.avatarCanvas(user, size)` bir canvas döndürür; bunu `CanvasTexture` yapıp `loaded` çözülünce `needsUpdate = true` verin. Örnek: `games/futbol/client/scene3d.ts`.
+
 Performans: her snapshot'ta nesne yaratmayın. Kullanıcı id'sine göre sprite'ları saklayıp yeniden kullanın, metinleri sadece değişince güncelleyin.
 
 ## 6. Test yaz

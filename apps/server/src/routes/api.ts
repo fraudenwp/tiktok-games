@@ -10,6 +10,7 @@ import { DEFAULT_GAME_ID, type GameCatalog } from '../games';
 import { HttpError } from '../http-error';
 import type { IoHub } from '../io';
 import { readLeaderboard } from '../runtime/game-store';
+import { DEFAULT_ROTATION } from '../runtime/rotation';
 import type { RuntimeManager } from '../runtime/runtime-manager';
 
 export interface ApiDeps {
@@ -66,6 +67,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps) {
     activeGameId: a.activeGameId,
     isActive: a.isActive,
     tiktokEnabled: a.tiktokEnabled,
+    rotation: a.rotation ?? DEFAULT_ROTATION,
     overlayUrl: `${deps.publicBaseUrl.replace(/\/$/, '')}/o/${a.overlayToken}`,
     createdAt: a.createdAt,
   });
@@ -196,6 +198,24 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps) {
       const rt = manager.get(id);
       if (rt) await rt.switchGame(gameId);
       else hub.toOverlay(id, 'game:changed', { gameId });
+      return present(a);
+    });
+
+    api.put('/api/accounts/:id/rotation', async (req) => {
+      const { id } = req.params as { id: string };
+      const rotation = parse(
+        z.object({
+          enabled: z.boolean(),
+          items: z
+            .array(z.object({ gameId: z.string(), minutes: z.number().int().min(3).max(240) }))
+            .min(1)
+            .max(10),
+        }),
+        req.body,
+      );
+      rotation.items.forEach((it) => gameOf(it.gameId));
+      const a = await update(id, { rotation });
+      manager.get(id)?.setRotation(rotation);
       return present(a);
     });
 

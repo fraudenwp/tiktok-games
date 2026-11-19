@@ -104,6 +104,12 @@ export class GameHost {
     return this.safe('serialize', () => (inst.serialize ? inst.serialize() : inst.getSnapshot()));
   }
 
+  atBreak(): boolean {
+    const inst = this.instance;
+    if (!inst?.isAtBreak) return true;
+    return this.safe('isAtBreak', () => inst.isAtBreak!()) ?? true;
+  }
+
   summary(): string {
     const inst = this.instance;
     return (inst?.getSummary && this.safe('getSummary', () => inst.getSummary!())) || '';

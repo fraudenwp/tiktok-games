@@ -133,6 +133,23 @@ describe('roles', () => {
   });
 });
 
+describe('lineup', () => {
+  it('maps viewers onto the characters: keeper role in goal, star up front, then gifters, then fans', () => {
+    const g = setup();
+    ['fan1', 'fan2', 'a', 'b', 'c'].forEach((u) => g.chat(u, '1'));
+    expect(g.game.getSnapshot().teams.red.lineup.map((u) => u?.userId ?? null)).toEqual([null, 'a', 'fan2', 'b', 'c']);
+    g.gift('a', 100);
+    g.gift('b', 50);
+    g.gift('c', 999);
+    // ranked: c (captain + star), a (keeper), b
+    const ids = g.game.getSnapshot().teams.red.lineup.map((u) => u?.userId ?? null);
+    expect(ids[0]).toBe('a');
+    expect(ids[4]).toBe('c');
+    expect(ids[3]).toBe('b');
+    expect(new Set(ids.filter(Boolean)).size).toBe(ids.filter(Boolean).length);
+  });
+});
+
 describe('match flow', () => {
   const short = { match: { halfSeconds: 10, halftimeSeconds: 2, goldenGoalSeconds: 20, endScreenSeconds: 3 } };
 

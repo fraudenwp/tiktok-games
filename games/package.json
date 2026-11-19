@@ -12,6 +12,10 @@
   "dependencies": {
     "@canli/core": "workspace:*",
     "pixi.js": "^8.23.0",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
   }
 }

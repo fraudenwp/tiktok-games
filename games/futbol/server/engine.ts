@@ -102,6 +102,8 @@ export interface TeamView {
   keeper: LiveUser | null;
   star: LiveUser | null;
   stand: LiveUser[];
+  /** Viewers playing the 5 characters, in formation order [keeper, defender, defender, midfielder, striker]. */
+  lineup: (LiveUser | null)[];
 }
 
 /** Lightweight state sent to the overlay ~10 times per second. */
@@ -145,6 +147,7 @@ const PHASE_LABEL: Record<Phase, string> = {
 };
 
 const perTeam = <T>(make: () => T): Record<TeamId, T> => ({ red: make(), blue: make() });
+const ROSTER_MAX = 5000;
 
 export function freshState(now = Date.now()): FutbolState {
   return {
@@ -219,6 +222,15 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     s.phaseMs = 0;
   };
 
+  /**
+   * ponytail: drops team picks beyond ROSTER_MAX so all-day streams don't grow the saved state forever;
+   * which ones go is arbitrary (numeric ids sort first), those viewers just pick a team again.
+   */
+  function capRoster() {
+    const keys = Object.keys(s.roster);
+    for (let i = 0; i < keys.length - ROSTER_MAX; i++) delete s.roster[keys[i]];
+  }
+
   function addToStand(team: TeamId, user: LiveUser) {
     const stand = s.stands[team].filter((u) => u.userId !== user.userId);
     stand.push(user);
@@ -268,6 +280,7 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
       if (team) removeFromStand(team, user.userId);
       s.roster[user.userId] = chosen;
       team = chosen;
+      capRoster();
     }
     if (!team) return;
     addToStand(team, user);
@@ -279,6 +292,7 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     const c = cfg();
     const { team, assigned } = ensureTeam(s.roster, user.userId, TEAMS, ctx.rng);
     if (assigned) {
+      capRoster();
       addToStand(team, user);
       ctx.emit('transfer', { team, user });
       say(LINES.transfer, team, user);
@@ -471,6 +485,25 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     tryAttacks();
   }
 
+  /**
+   * Who plays which character: the keeper role keeps the goal, the star (or captain) is the striker,
+   * then the next biggest gifters, then the most recent fans in the stand. Empty slots stay null.
+   */
+  function lineup(t: TeamId): (LiveUser | null)[] {
+    const keeperUser = keeper(t);
+    const seen = new Set<string>(keeperUser ? [keeperUser.userId] : []);
+    const pool: LiveUser[] = [];
+    const add = (u: LiveUser | null | undefined) => {
+      if (!u || seen.has(u.userId) || pool.length >= 4) return;
+      seen.add(u.userId);
+      pool.push(u);
+    };
+    add(s.stars[t].at(-1));
+    for (const r of ranked(s.contributions[t])) add(r.user);
+    for (let i = s.stands[t].length - 1; i >= 0; i--) add(s.stands[t][i]);
+    return [keeperUser, pool[2] ?? null, pool[3] ?? null, pool[1] ?? null, pool[0] ?? null];
+  }
+
   function teamView(t: TeamId, fans: number): TeamView {
     const c = cfg();
     return {
@@ -483,6 +516,7 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
       keeper: keeper(t),
       star: s.stars[t].at(-1) ?? null,
       stand: s.stands[t],
+      lineup: lineup(t),
     };
   }
 
@@ -541,6 +575,8 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
     },
 
     serialize: () => s,
+
+    isAtBreak: () => s.phase === 'ended',
 
     getSummary() {
       const clock = s.phase === 'ended' ? '' : ` ${minute()}'`;

@@ -12,5 +12,5 @@ export default defineConfig({
   // Workspace packages ship TypeScript sources, so they are bundled in.
   noExternal: [/^@canli\//],
   // Game renderers are only ever loaded in the browser.
-  external: ['pixi.js'],
+  external: ['pixi.js', 'three'],
 });

@@ -14,6 +14,13 @@ export interface OverlayShell {
   safe: { top: number; right: number; bottom: number };
   /** Circular avatar (proxied + cached); falls back to coloured initials. */
   avatar(user: AvatarUser, size: number): Container;
+  /** Same avatar drawn on a plain canvas (e.g. for three.js textures); `loaded` resolves after the photo is drawn. */
+  avatarCanvas(user: AvatarUser, size: number): { canvas: HTMLCanvasElement; loaded: Promise<boolean> };
+  /**
+   * Places an element (e.g. a three.js canvas) under the transparent Pixi stage, covering `rect`
+   * in stage coordinates; it follows the stage when the window resizes. Returns a remover.
+   */
+  underlay(el: HTMLElement, rect: { x: number; y: number; w: number; h: number }): () => void;
   sound(id: string): void;
   ticker(text: string): void;
 }

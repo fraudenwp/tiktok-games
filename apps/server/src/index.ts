@@ -72,7 +72,10 @@ if (existsSync(env.WEB_DIST_DIR)) {
   app.log.warn(`web build not found at ${env.WEB_DIST_DIR}`);
 }
 
-const statusTimer = setInterval(() => hub.broadcastStatus(runtimes.statuses()), 1000);
+const statusTimer = setInterval(() => {
+  runtimes.syncLive();
+  hub.broadcastStatus(runtimes.statuses());
+}, 1000);
 
 await app.listen({ host: '0.0.0.0', port: env.PORT });
 await runMigrations(pool, env.MIGRATIONS_DIR);
@@ -82,7 +85,7 @@ ready = true;
 app.log.info(`ready: ${games.size} games, ${runtimes.statuses().length} active accounts`);
 
 let closing = false;
-async function shutdown(signal: string) {
+async function shutdown(signal: string, exitCode = 0) {
   if (closing) return;
   closing = true;
   ready = false;
@@ -97,7 +100,14 @@ async function shutdown(signal: string) {
   } catch (err) {
     app.log.error(err, 'shutdown failed');
   }
-  process.exit(0);
+  process.exit(exitCode);
 }
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 process.once('SIGINT', () => void shutdown('SIGINT'));
+// A stray rejected promise (e.g. a third-party library) must not take every account's live game down.
+process.on('unhandledRejection', (err) => app.log.error({ err }, 'unhandled rejection'));
+// A thrown exception leaves the process in an unknown state: save the games and exit; the container restarts it.
+process.on('uncaughtException', (err) => {
+  app.log.fatal({ err }, 'uncaught exception');
+  void shutdown('uncaughtException', 1);
+});
