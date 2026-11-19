@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng, deepMerge } from '@canli/core';
 import { createTestContext, testEvent } from '@canli/core/testing';
 import { defaultConfig, type FutbolConfig } from '../server/config';
-import { createFutbol, goalChance, tierFor, type FutbolState } from '../server/engine';
+import { createFutbol, goalChance, rulesFor, tierFor, type FutbolState } from '../server/engine';
 
 function setup(override: unknown = {}, seed = 1) {
   const config = deepMerge(structuredClone(defaultConfig), override) as FutbolConfig;
@@ -242,5 +242,18 @@ describe('match flow', () => {
     const restored = createFutbol(t2.ctx, saved);
     expect(restored.getSnapshot().teams.red.score).toBe(1);
     expect(restored.getSnapshot().teams.red.star?.userId).toBe('a');
+  });
+});
+
+describe('on-screen rules', () => {
+  it('follow the configured thresholds and hide disabled actions', () => {
+    const c = deepMerge(structuredClone(defaultConfig), {
+      actions: { penalty: { minCoins: 50 }, header: { chance: 0 } },
+    }) as FutbolConfig;
+    const text = rulesFor(c).join('\n');
+    expect(text).toContain('50+ coin → PENALTI');
+    expect(text).toContain('gol garanti');
+    expect(text).not.toContain('kafa vuruşu');
+    expect(setup().game.getSnapshot().rules.length).toBeGreaterThan(3);
   });
 });

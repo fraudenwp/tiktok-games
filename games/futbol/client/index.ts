@@ -3,6 +3,7 @@ import type { LiveUser } from '@canli/core';
 import type { GameRenderer, OverlayShell } from '@canli/core/client';
 import type { TeamId } from '../server/config';
 import type { FutbolView, MatchResult } from '../server/engine';
+import { createRulesStrip } from '../../shared/rules';
 import { createScene3D, type Scene3D } from './scene3d';
 
 // Layout (1080x1920). The 3D pitch fills BAND; the Pixi HUD sits on top. TikTok covers the right
@@ -87,6 +88,8 @@ export function createRenderer(): GameRenderer<FutbolView> {
   const particles: Particle[] = [];
   const endScreen = new Container();
   let endMatchNo = -1;
+  // bottom edge of the pitch, just above the roles row
+  const rules = createRulesStrip({ x: 30, y: BAND.y + BAND.h - 54, w: 880, h: 46 });
 
   const teamColor = (t: TeamId) => hex(view?.teams[t].color ?? (t === 'red' ? '#e53935' : '#1e88e5'));
 
@@ -193,6 +196,7 @@ export function createRenderer(): GameRenderer<FutbolView> {
     const now = performance.now();
     const dt = t.deltaMS;
     scene?.render(now, dt);
+    rules.update(now);
 
     const spotOn = now < spotUntil;
     spot.alpha += ((spotOn ? 1 : 0) - spot.alpha) * Math.min(1, dt / 120);
@@ -278,13 +282,14 @@ export function createRenderer(): GameRenderer<FutbolView> {
       goalText.position.set(CX, CY - 40);
       goalText.visible = false;
       endScreen.visible = false;
-      root.addChild(banner, spot, goalText, endScreen);
+      root.addChild(rules.view, banner, spot, goalText, endScreen);
 
       app.ticker.add(onTick);
     },
 
     onSnapshot(v) {
       view = v;
+      rules.setLines(v.rules ?? []);
       const red = v.teams.red;
       const blue = v.teams.blue;
       setText(sb.redName, red.name);

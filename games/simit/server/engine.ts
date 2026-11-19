@@ -125,9 +125,26 @@ export interface SimitViewState {
   generous: { user: LiveUser; coins: number } | null;
   result: RoundResult | null;
   board: { kings: LeaderboardEntry[]; generous: LeaderboardEntry[] };
+  rules: string[];
 }
 
 const TIERS: ThrowTier[] = ['small', 'medium', 'large', 'huge', 'tray'];
+
+/** On-screen "how to play" lines, built from the config so they always match the real thresholds. */
+export function rulesFor(c: SimitConfig): string[] {
+  const t = c.throws;
+  const dash = c.gulls.dashWords[0];
+  const lines = [
+    `💬 Yorum yaz → martı ol${dash ? ` · "${dash}" yaz → atıl` : ''}`,
+    `🎁 ${t.small.minCoins}+ coin → ${t.small.simits} simit · ${t.medium.minCoins}+ coin → ${t.medium.simits} simit`,
+    `🎁 ${t.large.minCoins}+ coin → ${t.large.simits} simit · ${t.huge.minCoins}+ coin → ${t.huge.simits} simit`,
+    `🥯 ${t.tray.minCoins}+ coin → SİMİT TEPSİSİ (${t.tray.simits} simit)`,
+    '❤️ Beğen → martın hızlanır · Hediye atanın martısı da hızlanır',
+    `✨ Altın simit = ${c.scoring.goldenPoints} puan · En çok kapan SİMİT KRALI`,
+  ];
+  if (t.shareSimits > 0) lines.push(`↗️ Paylaş → ${t.shareSimits} simit atılır`);
+  return lines;
+}
 
 /** Highest tier whose minCoins the gift reaches. */
 export function tierFor(coins: number, cfg: SimitConfig): ThrowTier {
@@ -558,6 +575,7 @@ export function createSimit(ctx: GameContext<SimitConfig>, restored?: SimitState
         generous: generousTop ? { user: generousTop.user, coins: generousTop.total } : null,
         result: s.result,
         board: s.board,
+        rules: rulesFor(c),
       };
     },
 

@@ -123,11 +123,30 @@ export interface FutbolView {
   queue: { length: number; next: QueuedAction[] };
   result: MatchResult | null;
   board: Board;
+  rules: string[];
 }
 
 export const other = (t: TeamId): TeamId => (t === 'red' ? 'blue' : 'red');
 
 const GIFT_TIERS: GiftTier[] = ['shot', 'hardShot', 'penalty', 'freeKick', 'star'];
+
+/** On-screen "how to play" lines, built from the config so they always match the real thresholds. */
+export function rulesFor(c: FutbolConfig): string[] {
+  const a = c.actions;
+  const goal = (n: number) => (n >= 100 ? 'gol garanti' : `%${n} gol`);
+  const lines = [
+    `⚽ ${c.teams.red.keywords[0]} yaz → ${c.teams.red.name} · ${c.teams.blue.keywords[0]} yaz → ${c.teams.blue.name}`,
+    `🎁 ${a.shot.minCoins}+ coin → ŞUT · ${a.hardShot.minCoins}+ coin → SERT ŞUT`,
+    `🎁 ${a.penalty.minCoins}+ coin → PENALTI · ${a.freeKick.minCoins}+ coin → FRİKİK`,
+    `⭐ ${a.star.minCoins}+ coin → YILDIZ TRANSFER (${goal(a.star.chance)})`,
+  ];
+  if (a.chatShot.words.length && a.chatShot.chance > 0) {
+    lines.push(`💬 "${a.chatShot.words[0]}" yaz → coin'siz şut (${a.chatShot.cooldownSeconds} sn'de bir)`);
+  }
+  if (a.header.chance > 0) lines.push('➕ Takip et → kafa vuruşu (maç başı 1 kez)');
+  lines.push('❤️ Beğen → baskı barı dolar, takım atağa kalkar', '👑 En çok coin atan KAPTAN, ikinci KALECİ olur');
+  return lines;
+}
 
 /** Highest tier whose minCoins the per-gift coin value reaches. */
 export function tierFor(coins: number, cfg: FutbolConfig): GiftTier {
@@ -612,6 +631,7 @@ export function createFutbol(ctx: GameContext<FutbolConfig>, restored?: FutbolSt
         queue: { length: s.queue.length, next: s.queue.slice(0, 3) },
         result: s.result,
         board: s.board,
+        rules: rulesFor(cfg()),
       };
     },
 

@@ -2,6 +2,7 @@ import { Container, Graphics, Text, type Application, type Ticker } from 'pixi.j
 import type { LiveUser } from '@canli/core';
 import type { GameRenderer, OverlayShell } from '@canli/core/client';
 import type { RoundResult, SimitViewState } from '../server/engine';
+import { createRulesStrip } from '../../shared/rules';
 import { createSimitScene, type SimitScene } from './scene3d';
 
 // 3D Bosphorus in BAND, Pixi HUD on top. Critical info stays in x < 940 and y < 1440 (TikTok UI).
@@ -44,7 +45,8 @@ export function createRenderer(): GameRenderer<SimitViewState> {
   let boardKey = '';
   let boardHeight = 0;
   const flockText = txt(24, 0xe3f2fd);
-  const help = txt(23);
+  // rotating gift/how-to-play rules just below the sea (replaces the old static help line)
+  const rules = createRulesStrip({ x: 30, y: BAND.y + BAND.h + 2, w: 880, h: 44 });
   const card = new Container();
   const cardBg = new Graphics();
   const cardAvatar = new Container();
@@ -157,6 +159,7 @@ export function createRenderer(): GameRenderer<SimitViewState> {
   const onTick = (t: Ticker) => {
     const now = performance.now();
     scene?.render(now, t.deltaMS);
+    rules.update(now);
     const cardOn = now < cardUntil;
     card.alpha += ((cardOn ? 1 : 0) - card.alpha) * Math.min(1, t.deltaMS / 120);
     card.scale.set(card.scale.x + (1 - card.scale.x) * Math.min(1, t.deltaMS / 100));
@@ -198,12 +201,7 @@ export function createRenderer(): GameRenderer<SimitViewState> {
       board.addChild(boardBg, boardTitle, boardRows);
       root.addChild(board, flockText);
 
-      help.text = "💬 Yorum = martı ol   🎁 Hediye = simit at   ❤️ Beğeni = hızlan   'kap' = atıl";
-      help.anchor.set(0.5, 0.5);
-      help.position.set(CX, BAND.y + BAND.h + 24);
-      if (help.width > 860) help.scale.set(860 / help.width);
-      const helpBg = new Graphics().roundRect(30, BAND.y + BAND.h + 4, 880, 40, 20).fill({ color: 0x000000, alpha: 0.5 });
-      root.addChild(helpBg, help);
+      root.addChild(rules.view);
 
       cardText.anchor.set(0, 0.5);
       cardText.position.set(-200, 0);
@@ -225,6 +223,7 @@ export function createRenderer(): GameRenderer<SimitViewState> {
 
     onSnapshot(v) {
       scene?.sync(v);
+      rules.setLines(v.rules ?? []);
       setText(voyage, `${v.round}. sefer · ${v.gulls.length}/${v.maxGulls} martı`);
       setText(timer, `⏱ ${clock(v.remainingSec)}`);
       setText(routeFrom, v.route.from);

@@ -41,7 +41,8 @@ export class TikTokSource {
     this.clearRetry();
     this.status = 'connecting';
     const conn = new TikTokLiveConnection(this.username, {
-      enableExtendedGiftInfo: true,
+      // No enableExtendedGiftInfo: fetching the room gift list needs a signed request that Euler only
+      // allows on its paid Business plan, so it aborts the whole connect. gift.diamondCount is enough.
       ...(this.hooks.eulerApiKey ? { signApiKey: this.hooks.eulerApiKey } : {}),
     });
     this.conn = conn;

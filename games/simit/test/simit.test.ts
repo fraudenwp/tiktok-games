@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng, deepMerge } from '@canli/core';
 import { createTestContext, testEvent } from '@canli/core/testing';
 import { defaultConfig, type SimitConfig } from '../server/config';
-import { createSimit, tierFor, WORLD, type SimitState } from '../server/engine';
+import { createSimit, rulesFor, tierFor, WORLD, type SimitState } from '../server/engine';
 
 function setup(override: unknown = {}, seed = 1) {
   const config = deepMerge(structuredClone(defaultConfig), override) as SimitConfig;
@@ -167,5 +167,14 @@ describe('rounds', () => {
     const t2 = createTestContext(structuredClone(defaultConfig));
     const restored = createSimit(t2.ctx, saved);
     expect(restored.getSnapshot().standings[0]).toMatchObject({ score: 7 });
+  });
+});
+
+describe('on-screen rules', () => {
+  it('follow the configured thresholds', () => {
+    const c = deepMerge(structuredClone(defaultConfig), { throws: { tray: { minCoins: 500, simits: 40 }, shareSimits: 0 } }) as SimitConfig;
+    const text = rulesFor(c).join('\n');
+    expect(text).toContain('500+ coin → SİMİT TEPSİSİ (40 simit)');
+    expect(text).not.toContain('Paylaş');
   });
 });
