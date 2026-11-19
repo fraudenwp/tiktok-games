@@ -151,10 +151,10 @@ function disposeTree(obj: THREE.Object3D) {
  * curling free kicks) and a camera that follows the action.
  */
 export function createScene3D(shell: OverlayShell, width: number, height: number, offsetX: number): Scene3D {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: shell.quality === 'high', powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = shell.quality === 'high';
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 

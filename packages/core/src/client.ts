@@ -25,6 +25,8 @@ export interface OverlayShell {
   /** Overlay volume 0..1 (0 when muted via ?muted=1); games that synthesize their own audio use it. */
   volume: number;
   ticker(text: string): void;
+  /** 'low' (overlay URL ?q=low): games should skip shadows/antialiasing so weak PCs and LIVE Studio keep up. */
+  quality: 'high' | 'low';
   /** Device pixels per stage pixel (sharp rendering when the source is bigger than 1080x1920); 3D scenes should follow it. */
   pixelRatio(): number;
 }

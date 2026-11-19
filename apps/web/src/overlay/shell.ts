@@ -103,7 +103,7 @@ export interface ShellHandle {
   message(text: string | null): void;
 }
 
-export function createShell(app: Application, opts: { muted: boolean; volume: number }): ShellHandle {
+export function createShell(app: Application, opts: { muted: boolean; volume: number; quality: 'high' | 'low' }): ShellHandle {
   const root = new Container();
   const ui = new Container();
   app.stage.addChild(root, ui);
@@ -284,6 +284,7 @@ export function createShell(app: Application, opts: { muted: boolean; volume: nu
     underlay,
     sound,
     volume: opts.muted ? 0 : opts.volume,
+    quality: opts.quality,
     ticker,
     pixelRatio: () => ratio,
   };

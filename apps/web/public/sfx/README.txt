@@ -28,6 +28,6 @@ Mahalle Düğünü (halay):
   halay-muzik.mp3  arka plan müziği (döngüde çalar; yoksa davul zurna tarayıcıda üretilir)
                    Kaynak: "Turkish music on wedding 140906_01.wav" by klankbeeld,
                    https://freesound.org/people/klankbeeld/sounds/246334/ — lisans CC BY 4.0.
-                   Kaynak gösterme zorunlu: overlay'de "Müzik: klankbeeld · freesound.org" yazar.
+                   Kaynak gösterme zorunlu: yayın açıklamasına / profile "Müzik: klankbeeld · freesound.org (CC BY 4.0)" yazın.
                    Başka bir parçayla değiştirirsen lisansının canlı yayına izin verdiğinden emin ol.
   Efektler (altın, para, fişek, alkış, "hey") dosyasız, tarayıcıda üretilir.

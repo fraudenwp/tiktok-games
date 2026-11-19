@@ -241,14 +241,14 @@ export function AccountDetail({ id }: { id: string }) {
               </button>
             </div>
             <p className="muted small">
-              OBS / TikTok LIVE Studio: Kaynak ekle → <b>Tarayıcı (Browser Source)</b> → URL'yi yapıştır, genişlik <b>1080</b>, yükseklik <b>1920</b>. Şeffaf arka plan için URL sonuna <code>?transparent=1</code>, sessiz için <code>?muted=1</code> ekleyin. Oyun değişse de URL aynı kalır.
+              OBS / TikTok LIVE Studio: Kaynak ekle → <b>Tarayıcı (Browser Source)</b> → URL'yi yapıştır, genişlik <b>1080</b>, yükseklik <b>1920</b>. Şeffaf arka plan için URL sonuna <code>?transparent=1</code>, sessiz için <code>?muted=1</code> ekleyin. Yayın veya bilgisayar kasıyorsa <code>?q=low</code> ekleyin (gölgeler kapanır); birden fazla eklerken <code>&amp;</code> kullanın: <code>?q=low&amp;muted=1</code>. Oyun değişse de URL aynı kalır. Yayın sırasında bu paneli kapalı tutun, önizleme de bilgisayarı yorar.
             </p>
             <label className="row small">
               <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} /> Önizleme
             </label>
             {preview && (
               <div className="preview">
-                <iframe title="overlay" src={`${account.overlayUrl}?muted=1`} />
+                <iframe title="overlay" src={`${account.overlayUrl}?muted=1&q=low&fps=15`} />
               </div>
             )}
           </section>

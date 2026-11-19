@@ -8,6 +8,9 @@ import { createShell } from './shell';
 const params = new URLSearchParams(location.search);
 const token = location.pathname.split('/').filter(Boolean)[1] ?? params.get('token') ?? '';
 const transparent = params.get('transparent') === '1';
+// ?q=low: no shadows / antialiasing, never above 1x resolution. ?fps=N: frame cap (default 30 = the stream's rate).
+const quality = params.get('q') === 'low' ? 'low' : 'high';
+const fps = Math.max(10, Math.min(60, Number(params.get('fps')) || 30));
 
 // The Pixi stage is always transparent so games can put a 3D canvas underneath (shell.underlay);
 // the page background provides the default backdrop.
@@ -17,14 +20,18 @@ await app.init({
   width: 1080,
   height: 1920,
   backgroundAlpha: 0,
-  antialias: true,
+  antialias: quality === 'high',
   resolution: 1,
+  powerPreference: 'high-performance',
 });
+// rendering faster than the stream sends frames only costs CPU/GPU
+app.ticker.maxFPS = fps;
 document.body.appendChild(app.canvas);
 
 const shell = createShell(app, {
   muted: params.get('muted') === '1',
   volume: Math.max(0, Math.min(1, Number(params.get('volume') ?? 0.8))),
+  quality,
 });
 
 /**
@@ -33,7 +40,9 @@ const shell = createShell(app, {
  */
 function fit() {
   const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
-  const ratio = Math.min(2, Math.max(1, scale * (window.devicePixelRatio || 1)));
+  // real device pixels per stage pixel; low quality only refuses to go above 1:1, never below the screen's pixels
+  const device = scale * (window.devicePixelRatio || 1);
+  const ratio = quality === 'low' ? Math.min(1, device) : Math.min(2, Math.max(1, device));
   app.renderer.resize(1080, 1920, ratio);
   app.canvas.style.width = `${1080 * scale}px`;
   app.canvas.style.height = `${1920 * scale}px`;

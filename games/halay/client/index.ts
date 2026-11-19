@@ -235,13 +235,7 @@ export function createRenderer(): GameRenderer<HalayView> {
       headCard.position.set(24, BAND.y + 14);
       headCard.visible = false;
       givers.position.set(24, BAND.y + 166);
-      // attribution required by the music's CC BY 4.0 licence
-      const credit = txt(17, 0xffffff, { stroke: { color: 0x000000, width: 3 } });
-      credit.text = '🎵 Müzik: klankbeeld · freesound.org (CC BY 4.0)';
-      credit.alpha = 0.75;
-      credit.anchor.set(1, 1);
-      credit.position.set(915, BAND.y + BAND.h - 6);
-      root.addChild(headCard, givers, rules.view, credit);
+      root.addChild(headCard, givers, rules.view);
 
       spotTitle.anchor.set(0.5, 0);
       spotTitle.position.set(0, 26);

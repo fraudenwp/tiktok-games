@@ -89,10 +89,10 @@ function popupTexture(text: string, color: string): THREE.CanvasTexture {
  * and smoothed every frame.
  */
 export function createSimitScene(shell: OverlayShell, width: number, height: number, offsetX: number): SimitScene {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: shell.quality === 'high', powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = shell.quality === 'high';
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
