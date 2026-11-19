@@ -1,0 +1,17 @@
+{
+  "name": "@canli/games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./registry": "./registry.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@canli/core": "workspace:*",
+    "pixi.js": "^8.23.0",
+    "zod": "^4.6.7"
+  }
+}

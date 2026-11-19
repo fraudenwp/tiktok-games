@@ -1,0 +1,24 @@
+{
+  "name": "canli-oyunlar",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @canli/server --filter @canli/web dev",
+    "build": "pnpm --filter @canli/web build && pnpm --filter @canli/server build",
+    "start": "pnpm --filter @canli/server start",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:db": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://canli:canli@localhost:5433/canli} vitest run apps/server/test/migrations.test.ts",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @canli/server db:generate",
+    "db:migrate": "pnpm --filter @canli/server db:migrate"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}
