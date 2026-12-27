@@ -1,190 +1,207 @@
-# Canlı Oyunlar
+# Canlı Oyunlar (Live Games)
 
-TikTok LIVE yayınları için interaktif oyun platformu. İzleyiciler yorum, hediye, beğeni, takip ve paylaşımla oyunu canlı yönetir. Overlay OBS / TikTok LIVE Studio'ya tarayıcı kaynağı olarak eklenir.
+Interactive games for TikTok LIVE. Viewers play by commenting, sending gifts,
+liking, following and sharing. The game is an overlay that you add to OBS or
+TikTok LIVE Studio as a browser source.
 
-- Birden fazla TikTok hesabı aynı anda yayında olabilir. Her hesap aynı ya da farklı oyunu tamamen izole çalıştırır.
-- Oyunlar kodda eklenti olarak durur. Yeni oyun eklemek için bir klasör açıp `games/registry.ts`'e bir satır eklemek yeterli (bkz. [docs/yeni-oyun-ekleme.md](docs/yeni-oyun-ekleme.md)).
-- Ücretli servis yok. LLM, TTS ve ücretli API kullanılmıyor. TikTok bağlantısı `tiktok-live-connector` ile, Euler Stream'in ücretsiz topluluk limitleriyle çalışır.
-- İlk oyun: **Mahalle Maçı**, 3D futbol:
-  - Sahne Three.js ile çiziliyor.
-  - Karakterlere izleyiciler atanıyor ve isimleri başlarının üstünde görünüyor.
-  - Tribünlerde taraftar avatarları oturuyor.
-  - Arayüz Pixi'de 2D ve sahnenin üstünde duruyor.
-- **Simit Kapmaca**, 3D Boğaz vapuru:
-  - Yorum yazan herkes martı olur ve isimli martısı vapurun etrafında uçar.
-  - Hediye simitçiye simit attırır. Coin arttıkça simit sayısı artar, 999+ coin "simit tepsisi" olur ve içinde altın simit çıkar.
-  - Beğeni martıyı hızlandırır, yorumda "kap" yazınca martı atılır.
-  - Seferin sonunda en çok simit kapan "Simit Kralı" olur.
-- Şablon oyun: **Hediye Sayacı** (`games/_template`), 2D.
+- Several TikTok accounts can be live at the same time. Each one runs its own
+  game, fully separate from the others.
+- Games are plugins. A new game is a folder and one line in `games/registry.ts`
+  (see [docs/yeni-oyun-ekleme.md](docs/yeni-oyun-ekleme.md), in Turkish).
+- No paid services. There is no LLM, TTS or paid API. The TikTok connection uses
+  `tiktok-live-connector` within the free community limits of Euler Stream.
 
-## Mimari
+The admin panel, the overlay and the comment commands are in Turkish.
+
+## Games
+
+| Game | Id | |
+|---|---|---|
+| **Mahalle Maçı** | `futbol` | 3D street football. Players on the pitch are viewers, with their names above their heads, and fans sit in the stands |
+| **Simit Kapmaca** | `simit` | A Bosphorus ferry. Everyone who comments becomes a seagull with their name on it. Gifts make the simit seller throw simits, likes speed the gull up, and writing "kap" makes it dive. The best catcher is the "Simit King" |
+| **Mahalle Düğünü** | `halay` | A street wedding with a halay line. Comment to join the dance, send gifts to pin gold on the bride. The biggest giver leads the line |
+| **Yayla Horonu** | `horon` | A Black Sea horon to the kemençe. Viewers vote in the comments to speed it up, kneel or shimmy, and answer polls. In the final round the last one standing wins |
+| **Hediye Sayacı** | `_template` | A small 2D gift counter, meant as a starting point for new games |
+
+The 3D scenes use Three.js. The text and score panels on top are drawn with PixiJS.
+
+## Architecture
 
 ```
 TikTok LIVE ─► TikTokSource ─┐
-                             ├─► EventPipeline (normalize, seri birleştirme, msgId eleme) ─► AccountRuntime (hesap başına)
-Simülatör ───────────────────┘                                                             ├─ GameHost → GameInstance (otoriter oyun motoru)
-                                                                                           ├─ 20 Hz tick, kendi RNG'si
-                                                                                           └─ Socket.IO odası account:<id> → Overlay /o/:token
+                             ├─► EventPipeline (normalise, merge gift streaks, drop duplicates) ─► AccountRuntime (one per account)
+Simulator ───────────────────┘                                                                     ├─ GameHost → GameInstance (the game runs on the server)
+                                                                                                   ├─ 20 ticks per second, own random generator
+                                                                                                   └─ Socket.IO room account:<id> → overlay /o/:token
 ```
 
-| Klasör | İçerik |
+| Folder | |
 |---|---|
-| `packages/core` | Olay tipleri, normalizer (`EventPipeline`), Game SDK (`GameDefinition`, `GameInstance`, `GameContext`, `GameRenderer`), `GameHost`, seed'li RNG, takım/rol yardımcıları, simülatör olay üreticisi, test yardımcıları |
-| `apps/server` | Fastify + Socket.IO, Drizzle/PostgreSQL, admin API, oturum, bağlantı yöneticisi, simülatör, avatar proxy |
-| `apps/web` | Admin paneli (React) ve overlay kabuğu (PixiJS v8, 1080x1920) |
-| `games/<id>/server` | Oyun motoru (sunucuda çalışır) |
-| `games/<id>/client` | Oyun renderer'ı (overlay'de çalışır) |
-| `games/registry.ts` | Kayıtlı oyunların tek listesi |
+| `packages/core` | Event types, `EventPipeline`, the game SDK (`GameDefinition`, `GameInstance`, `GameContext`, `GameRenderer`), `GameHost`, seeded random generator, team and role helpers, simulator events, test helpers |
+| `apps/server` | Fastify and Socket.IO, Drizzle with PostgreSQL, admin API, sessions, connection manager, simulator, avatar proxy |
+| `apps/web` | Admin panel (React) and the overlay (PixiJS v8, 1080x1920) |
+| `games/<id>/server` | Game engine, runs on the server |
+| `games/<id>/client` | Game renderer, runs in the overlay |
+| `games/registry.ts` | The list of games |
 
-Ayrıntılar: [docs/mimari.md](docs/mimari.md).
+More detail, in Turkish: [docs/mimari.md](docs/mimari.md).
 
-**İzolasyon.** Her hesabın kendine ait şunları var:
-- olay hattı,
-- oyun örneği,
-- RNG,
-- zamanlayıcı,
-- Socket.IO odası.
+Each account has its own event pipeline, game instance, random generator, timer
+and Socket.IO room. Settings, snapshots, leaderboards and matches are stored per
+account and game, and a game can reach the database only through `ctx.store`.
 
-Ayarlar, snapshot'lar, lider tabloları ve maçlar veritabanında `(account_id, game_id)` ile kapsamlanır. Oyunlar DB'ye sadece `ctx.store` üzerinden erişir.
+## Local development
 
-## Lokal geliştirme
-
-Gerekenler: Node 20.12+ (öneri 22), pnpm 10+, Docker.
+You need Node 20.12 or newer (22 recommended), pnpm 10 or newer, and Docker.
 
 ```bash
 pnpm install
 cp .env.example .env
-docker compose -f docker-compose.dev.yml up -d   # sadece PostgreSQL (localhost:5433)
-pnpm dev                                         # server :3100 + Vite :5173
+docker compose -f docker-compose.dev.yml up -d   # PostgreSQL only, on localhost:5433
+pnpm dev                                         # server on :3100, Vite on :5173
 ```
 
-- Panel: http://localhost:5173. Giriş bilgileri `.env` dosyasındaki `ADMIN_EMAIL` / `ADMIN_PASSWORD` (varsayılan `admin@example.com` / `admin123`).
-- Overlay: panelde hesabın detay sayfasından kopyalanan `http://localhost:5173/o/<token>`.
-- Adminer: `docker compose -f docker-compose.dev.yml --profile tools up -d` ile http://localhost:8080 adresinde açılır.
-- 5433 portu doluysa `PG_PORT=5544 docker compose ...` ile başlatın ve `.env` içindeki `DATABASE_URL`'yi de buna göre güncelleyin.
+- Panel: http://localhost:5173. Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+  from `.env` (`admin@example.com` / `admin123` by default).
+- Overlay: `http://localhost:5173/o/<token>`, copied from the account page in the panel.
+- Adminer: `docker compose -f docker-compose.dev.yml --profile tools up -d`, then http://localhost:8080.
+- If port 5433 is taken, start with `PG_PORT=5544 docker compose ...` and change
+  `DATABASE_URL` in `.env` to match.
 
-**TikTok'a bağlanmadan deneme:**
-1. Hesap ekleyin.
-2. Detay sayfasında "TikTok bağlantısını kes"e basın.
-3. "Aktif et"e basın.
-4. Simülatörü (yorum, hediye, beğeni, kalabalık modu, presetler) kullanın.
+To try it without TikTok:
 
-Komutlar:
+1. Add an account.
+2. On its page, press "TikTok bağlantısını kes" (disconnect from TikTok).
+3. Press "Aktif et" (activate).
+4. Use the simulator: comments, gifts, likes, crowd mode and presets.
 
-| Komut | Ne yapar |
+| Command | |
 |---|---|
-| `pnpm dev` | Server (tsx watch) + Vite |
-| `pnpm test` | Tüm birim/e2e testleri (vitest) |
-| `pnpm test:db` | Migration'ların boş bir DB'ye sıfırdan uygulandığını doğrular (`TEST_DATABASE_URL`, varsayılan: lokal compose DB) |
-| `pnpm typecheck` | Tüm paketlerde TypeScript kontrolü |
-| `pnpm build` | Web + server production build'i |
-| `pnpm db:generate` | `apps/server/src/db/schema.ts` değişince yeni SQL migration'ı üretir (`apps/server/drizzle/`) |
-| `pnpm db:migrate` | Migration'ları elle uygular (uygulama açılışta zaten otomatik uygular) |
+| `pnpm dev` | Server (tsx watch) and Vite |
+| `pnpm test` | All unit and end-to-end tests (vitest) |
+| `pnpm test:db` | Checks that the migrations apply to an empty database (`TEST_DATABASE_URL`, the local compose database by default) |
+| `pnpm typecheck` | TypeScript check of all packages |
+| `pnpm build` | Production build of web and server |
+| `pnpm db:generate` | New SQL migration after a change in `apps/server/src/db/schema.ts` |
+| `pnpm db:migrate` | Applies migrations by hand. The app also does this on start |
 
-## Ortam değişkenleri
+## Environment variables
 
-| Değişken | Varsayılan | Açıklama |
+| Variable | Default | |
 |---|---|---|
-| `DATABASE_URL` | `postgres://canli:canli@localhost:5433/canli` | PostgreSQL bağlantısı |
-| `DATABASE_SSL` | `false` | `true` ise SSL ile bağlanır (sertifika doğrulaması yapılmaz, yönetilen DB'ler için) |
-| `PORT` | `3100` | HTTP portu |
-| `PUBLIC_BASE_URL` | `http://localhost:3100` | Panelde gösterilen overlay URL'lerinin kökü. `https://` ise cookie `Secure` olur |
-| `SESSION_SECRET` | dev değeri | Oturum cookie imza anahtarı (en az 16 karakter). Production'da zorunlu |
-| `ADMIN_EMAIL` | `admin@example.com` | İlk admin. Yoksa açılışta oluşturulur |
-| `ADMIN_PASSWORD` | `admin123` | İlk admin şifresi. Production'da varsayılan değer reddedilir |
-| `MAX_ACTIVE_ACCOUNTS` | `10` | Aynı anda aktif hesap sınırı |
-| `EULER_API_KEY` | boş | Euler Stream anahtarı. Boşsa ücretsiz modda çalışır |
+| `DATABASE_URL` | `postgres://canli:canli@localhost:5433/canli` | PostgreSQL connection |
+| `DATABASE_SSL` | `false` | `true` connects over SSL without checking the certificate, for managed databases |
+| `PORT` | `3100` | HTTP port |
+| `PUBLIC_BASE_URL` | `http://localhost:3100` | Base of the overlay URLs shown in the panel. With `https://` the cookie is `Secure` |
+| `SESSION_SECRET` | dev value | Signs the session cookie, at least 16 characters. Required in production |
+| `ADMIN_EMAIL` | `admin@example.com` | First admin, created on start if missing |
+| `ADMIN_PASSWORD` | `admin123` | Password of the first admin. The default is refused in production |
+| `MAX_ACTIVE_ACCOUNTS` | `10` | How many accounts can be active at once |
+| `EULER_API_KEY` | empty | Euler Stream key. Free mode when empty |
 | `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` |
-| `DEBUG_RAW_EVENTS` | `false` | `true` ise her hesap için ilk 50 ham TikTok olayı `logs/raw-<kullanıcı>.jsonl` dosyasına yazılır |
-| `TZ` | `Europe/Istanbul` (Docker) | Günlük lider tablosunun gün sınırı |
+| `DEBUG_RAW_EVENTS` | `false` | `true` writes the first 50 raw TikTok events of each account to `logs/raw-<user>.jsonl` |
+| `TZ` | `Europe/Istanbul` (Docker) | Decides when the daily leaderboard starts over |
 
-İsteğe bağlı yol ayarları: `MIGRATIONS_DIR`, `WEB_DIST_DIR`, `CACHE_DIR`, `LOG_DIR`.
+Optional paths: `MIGRATIONS_DIR`, `WEB_DIST_DIR`, `CACHE_DIR`, `LOG_DIR`.
 
-## Production: Dokploy
+## Production with Dokploy
 
-Veritabanı uygulamayla aynı compose'da değil, Dokploy'da ayrı bir servis olarak çalışır.
+The database runs as its own Dokploy service, not in the same compose file.
 
-1. **PostgreSQL servisi oluşturun:** Dokploy → Create Service → Database → PostgreSQL. Servisin iç bağlantı adresini (Internal Connection URL) kopyalayın.
-2. **Uygulama servisi oluşturun:** Create Service → Application. Kaynak olarak bu repoyu seçin, Build Type olarak **Dockerfile** (repo kökündeki `Dockerfile`).
-3. **Environment** sekmesine en az şunları girin:
+1. **Database:** Create Service → Database → PostgreSQL. Copy its Internal Connection URL.
+2. **App:** Create Service → Application, with this repository as the source and
+   **Dockerfile** as the build type.
+3. **Environment:** set at least these:
    ```
-   DATABASE_URL=postgres://...   (1. adımdaki adres)
-   DATABASE_SSL=false            (dışarıdaki yönetilen bir DB ise true)
-   PUBLIC_BASE_URL=https://oyun.alanadiniz.com
-   SESSION_SECRET=<uzun rastgele değer>
+   DATABASE_URL=postgres://...   (from step 1)
+   DATABASE_SSL=false            (true for an external managed database)
+   PUBLIC_BASE_URL=https://games.example.com
+   SESSION_SECRET=<long random value>
    ADMIN_EMAIL=...
-   ADMIN_PASSWORD=<güçlü şifre>
+   ADMIN_PASSWORD=<strong password>
    ```
-4. **Domains:** alan adını container portu **3100**'e yönlendirin (HTTPS açık).
-5. **Health check:** yol `/readyz`, port 3100. İmajda ayrıca `HEALTHCHECK` tanımlı.
-6. **Deploy.** Açılışta migration'lar otomatik uygulanır. Advisory lock sayesinde aynı anda iki instance migration'a girmez. İlk admin ENV'den oluşturulur.
-7. İsteğe bağlı: avatar önbelleği ve ham olay logları için `/app/apps/server/cache` ve `/app/apps/server/logs` dizinlerine volume bağlayın.
+4. **Domain:** point it to container port **3100** with HTTPS on.
+5. **Health check:** path `/readyz`, port 3100. The image also has a `HEALTHCHECK`.
+6. **Deploy.** Migrations run on start, behind a lock so that two instances never
+   run them together. The first admin is created from the environment.
+7. Optional: mount volumes on `/app/apps/server/cache` (avatars) and
+   `/app/apps/server/logs` (raw events).
 
-| Endpoint | Anlamı |
+| Endpoint | |
 |---|---|
-| `/healthz` | Process ayakta |
-| `/readyz` | Migration'lar uygulandı ve DB bağlantısı hazır |
+| `/healthz` | The process is up |
+| `/readyz` | Migrations are applied and the database answers |
 
-**Graceful shutdown.** SIGTERM gelince sırasıyla:
-1. Kalabalık simülasyonları durur.
-2. TikTok bağlantıları kapanır.
-3. Tüm devam eden oyunların durumu kaydedilir.
-4. Process çıkar.
+On SIGTERM the server stops the simulations, closes the TikTok connections,
+saves every running game and exits. After a restart the active accounts connect
+again and their games continue.
 
-Yeniden başlayınca aktif hesaplar tekrar bağlanır ve maçlar kaldığı yerden devam eder.
+## Running unattended
 
-## Elle müdahalesiz çalışma
+Activate an account once. After that:
 
-Hesabı bir kez **aktif** et. Sonrası kendiliğinden yürür:
+- **The stream starts:** it connects within about 30 seconds. The game continues
+  where it stopped, or starts fresh if the stream was off for more than 10 minutes.
+- **The stream ends:** the game pauses. The panel shows "⏸ Yayın bekleniyor"
+  (waiting for the stream).
+- **A round ends:** the next one starts by itself. The daily leaderboard resets at midnight.
+- **The connection drops**, hits a limit or goes silent for 2.5 minutes: it waits
+  and connects again.
+- **The server restarts:** active accounts come back and games continue from the
+  last save. After an unexpected error the games are saved before the process exits.
+- **You pause a game by hand:** it stays paused. The automatic mode acts only when
+  a stream starts or ends.
+- **You use the simulator while the stream is off:** the game runs for 30 minutes.
 
-- **Yayın açılınca:** en geç ~30 sn içinde bağlanır. Oyun kaldığı yerden devam eder; yayın 10 dakikadan uzun kapalı kaldıysa yeni maç/sefer başlar.
-- **Yayın bitince:** oyun kendiliğinden duraklar; boş maçlar oynanmaz, kayıt şişmez. Panelde "⏸ Yayın bekleniyor" görünür.
-- **Maç ve seferler:** biri bitince yenisi kendiliğinden başlar. Günlük lider tablosu gece yarısı kendiliğinden sıfırlanır.
-- **Bağlantı sorunları:** kopma, imza limiti ya da sessizce donmuş bağlantı (2,5 dk hiç veri gelmezse) olursa beklenip yeniden bağlanılır.
-- **Sunucu yeniden başlarsa:** örneğin deploy ya da çökme sonrası, aktif hesaplar geri gelir, oyunlar son kaydedilen durumdan sürer. Beklenmeyen bir hata process'i düşürürse önce oyunlar kaydedilir; Dokploy container'ı yeniden başlatır.
-- **Admin kararları:** panelden elle duraklatırsan sistem bunu ezmez. Otomatik mod sadece yayın açılıp kapandığında devreye girer.
-- **Simülatörle deneme:** TikTok açık ama yayın kapalıyken simülatör kullanırsan oyun 30 dakika boyunca çalışır.
-- **Otomatik oyun sırası:** varsayılan olarak açık; 20 dk Mahalle Maçı, ardından 15 dk Simit Kapmaca, sonra baştan.
-  - Süre dolunca oyun maç ya da sefer arasında değişir (en fazla 5 dk daha bekler). Overlay URL'si aynı kalır, TikTok bağlantısı kopmaz.
-  - Yayın kapalıyken sıra ilerlemez.
-  - Sıra, süreler ve açma/kapama panelde hesabın detay sayfasındaki "Otomatik oyun sırası" bölümünden değiştirilir.
-  - Elle oyun değiştirirsen sıra o oyundan devam eder.
-- **Tur süreleri:** maç 2 × 3 dk (+30 sn devre arası, beraberlikte 1 dk altın gol), sefer 2 dk. Hepsi hesabın "Oyun ayarları" bölümünden değiştirilebilir.
+**Game rotation** is on by default: 20 minutes each of Mahalle Düğünü, Yayla
+Horonu and Mahalle Maçı, then 15 minutes of Simit Kapmaca, and again from the
+top. The switch waits for the end of a round, for 5 minutes at most. The overlay
+URL stays the same and the TikTok connection stays open. Order and times are on
+the account page under "Otomatik oyun sırası". If you switch games by hand, the
+rotation goes on from that game.
 
-## OBS ve TikTok LIVE Studio'ya ekleme
+**Round length** by default. All of it can be changed under "Oyun ayarları":
 
-1. Panelde hesabın detay sayfasında **Overlay URL**'sini kopyalayın.
-2. OBS ya da TikTok LIVE Studio'da: Kaynak ekle → **Tarayıcı (Browser Source)**.
-3. URL'yi yapıştırın, **Genişlik 1080**, **Yükseklik 1920** girin.
-4. URL'ye eklenebilecek isteğe bağlı parametreler:
-
-| Parametre | Etkisi |
+| Game | |
 |---|---|
-| `?transparent=1` | Şeffaf arka plan |
-| `?muted=1` | Sessiz |
-| `?volume=0.5` | Ses seviyesi |
+| Mahalle Maçı | 2 × 3 minutes, 30 seconds of half-time, 1 minute of golden goal after a draw |
+| Simit Kapmaca | 2 minutes |
+| Mahalle Düğünü | 10 minutes |
+| Yayla Horonu | 7 minutes, plus a 75-second final |
 
-- Hesapta oyun değiştirildiğinde URL'yi değiştirmeye gerek yok. Overlay yeni oyunu otomatik yükler ve TikTok bağlantısı kopmaz.
-- "Token yenile" eski URL'yi geçersiz kılar.
-- Overlay, TikTok'un güvenli alanına uyar: sağdaki ~140 px'e ve alttaki %25'e kritik bilgi konmaz.
+## Adding it to OBS or TikTok LIVE Studio
 
-## Sesler
+1. Copy the **Overlay URL** from the account page.
+2. Add a **Browser Source**.
+3. Paste the URL and set the width to **1080** and the height to **1920**.
 
-Ses dosyaları `apps/web/public/sfx/<kimlik>.mp3` konumuna konur. Dosya yoksa o ses sessizce atlanır. Kullanılan kimliklerin listesi [apps/web/public/sfx/README.txt](apps/web/public/sfx/README.txt) dosyasında.
+| Parameter | |
+|---|---|
+| `?transparent=1` | Transparent background |
+| `?muted=1` | No sound |
+| `?volume=0.5` | Volume |
 
-## TikTok bağlantısı hakkında
+The URL stays the same when you change games. "Token yenile" (renew token) makes
+the old URL stop working. The overlay keeps important things out of the areas
+TikTok covers: about 140 px on the right and the bottom 25%.
 
-`tiktok-live-connector` resmi olmayan bir kütüphanedir. İmzalama Euler Stream üzerinden yapılır ve ücretsiz limitler sunucu başınadır. Bu yüzden:
-- Bağlanma denemeleri tek sıra hâlinde, aralarında birkaç saniye bırakılarak yapılır.
-- Limit hatası hesabın kartında "İmza limiti" olarak görünür ve beklenip tekrar denenir.
-- Yayında olmayan bir hesap dakikada bir tekrar denenir. Yayıncı yayını açınca otomatik bağlanır.
-- Kopmalarda üstel bekleme ile yeniden bağlanılır.
-- Alan adları kütüphanenin 2.5 sürümünün tiplerinden doğrulandı: kullanıcı adı `user.displayId`, hediye değeri `gift.diamondCount`. Gerçek veriyi görmek için `DEBUG_RAW_EVENTS=true` kullanın.
+## Sound and music credits
 
-## Kabul kriterlerini deneme
+Sound files go to `apps/web/public/sfx/<id>.mp3`. A missing file is simply
+skipped. The ids are listed in [apps/web/public/sfx/README.txt](apps/web/public/sfx/README.txt).
 
-1. **Sadece simülatörle tam maç:** hesabı ekleyin, TikTok bağlantısını kesin, aktif edin. Simülatörde "Kalabalık modu"nu başlatın ya da presetleri kullanın.
-2. **Üç hesap aynı anda:** üç hesap ekleyin (ikisi futbol, biri Hediye Sayacı) ve aktif edin. Her biri ayrı skor, ayar ve lider tablosu tutar.
-3. **Oyun değiştirme:** detay sayfasında oyunu değiştirin. Açık overlay aynı URL'de yeni oyuna geçer.
-4. **Yeniden başlatma:** server'ı durdurup başlatın. Aktif hesaplar geri gelir, maç son kaydedilen durumdan sürer (snapshot 5 sn'de bir ve kapanışta kaydedilir).
-5. **Performans:** 200 kullanıcılı kalabalık modunda overlay 60 fps.
+| Game | Music |
+|---|---|
+| Mahalle Düğünü | ["Turkish music on wedding 140906_01.wav"](https://freesound.org/people/klankbeeld/sounds/246334/) by klankbeeld, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). If you stream with it, credit it in your profile or stream description |
+| Yayla Horonu | ["Erkek Kadın Oyun Havası"](https://archive.org/details/RizeliSadik-ErkekKadinOyunHavasi) by Rizeli Sadık, public domain |
+
+## About the TikTok connection
+
+`tiktok-live-connector` is not an official library. Requests are signed by Euler
+Stream, and the free limits count per server. Because of that:
+
+- Accounts connect one after another, with a few seconds in between.
+- When the limit is hit, the account shows "İmza limiti" and tries again later.
+- An account that is not live is checked once a minute.
+- After a drop, the wait before each new attempt gets longer.
+- To see what TikTok really sends, set `DEBUG_RAW_EVENTS=true`.
