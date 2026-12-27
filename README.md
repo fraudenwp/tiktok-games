@@ -7,7 +7,7 @@ TikTok LIVE Studio as a browser source.
 - Several TikTok accounts can be live at the same time. Each one runs its own
   game, fully separate from the others.
 - Games are plugins. A new game is a folder and one line in `games/registry.ts`
-  (see [docs/yeni-oyun-ekleme.md](docs/yeni-oyun-ekleme.md), in Turkish).
+  (see [docs/adding-a-game.md](docs/adding-a-game.md)).
 - No paid services. There is no LLM, TTS or paid API. The TikTok connection uses
   `tiktok-live-connector` within the free community limits of Euler Stream.
 
@@ -44,7 +44,7 @@ Simulator ───────────────────┘          
 | `games/<id>/client` | Game renderer, runs in the overlay |
 | `games/registry.ts` | The list of games |
 
-More detail, in Turkish: [docs/mimari.md](docs/mimari.md).
+More detail: [docs/architecture.md](docs/architecture.md).
 
 Each account has its own event pipeline, game instance, random generator, timer
 and Socket.IO room. Settings, snapshots, leaderboards and matches are stored per

@@ -3,7 +3,7 @@ import { defineGame, toUser, type LiveUser } from '@canli/core';
 
 /**
  * "Hediye Sayacı": minimal template game. Every gift raises its sender's column.
- * Copy this folder to start a new game (see docs/yeni-oyun-ekleme.md).
+ * Copy this folder to start a new game (see docs/adding-a-game.md).
  */
 
 const configSchema = z.object({

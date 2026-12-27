@@ -1,40 +1,40 @@
-Overlay ses dosyaları buraya konur (MP3). Dosya yoksa overlay o sesi sessizce atlar.
+Sound files of the overlay (MP3). If a file is missing, that sound is skipped.
 
-Oyunların kullandığı ses kimlikleri (dosya adı = <kimlik>.mp3):
+Sound ids used by the games (file name = <id>.mp3):
 
-Ortak / futbol:
-  whistle.mp3  düdük (başlama, devre, penaltı/frikik)
-  kick.mp3     şut
-  goal.mp3     gol
-  save.mp3     kurtarış
-  miss.mp3     aut / direk
-  cheer.mp3    tezahürat dalgası
-  gift.mp3     hediye geldi
-  star.mp3     yıldız transfer
+Shared / futbol:
+  whistle.mp3  whistle (kick-off, half-time, penalty, free kick)
+  kick.mp3     shot
+  goal.mp3     goal
+  save.mp3     save
+  miss.mp3     wide or off the post
+  cheer.mp3    crowd wave
+  gift.mp3     gift received
+  star.mp3     star transfer
 
 _template:
-  coin.mp3     hediye
+  coin.mp3     gift
 
 Simit Kapmaca:
-  gull.mp3     martı katıldı / simit kaptı
-  throw.mp3    simit atıldı
-  splash.mp3   simit suya düştü
-  horn.mp3     vapur düdüğü (sefer başı / sonu)
-  coin.mp3     altın simit
+  gull.mp3     a seagull joined / caught a simit
+  throw.mp3    simit thrown
+  splash.mp3   simit fell into the water
+  horn.mp3     ferry horn (start and end of a trip)
+  coin.mp3     golden simit
 
-Telifsiz ses kaynakları: freesound.org (CC0 filtresi), pixabay.com/sound-effects
+Free sounds: freesound.org (CC0 filter), pixabay.com/sound-effects
 
 Mahalle Düğünü (halay):
-  halay-muzik.mp3  arka plan müziği (döngüde çalar; yoksa davul zurna tarayıcıda üretilir)
-                   Kaynak: "Turkish music on wedding 140906_01.wav" by klankbeeld,
-                   https://freesound.org/people/klankbeeld/sounds/246334/ — lisans CC BY 4.0.
-                   Kaynak gösterme zorunlu: yayın açıklamasına / profile "Müzik: klankbeeld · freesound.org (CC BY 4.0)" yazın.
-                   Başka bir parçayla değiştirirsen lisansının canlı yayına izin verdiğinden emin ol.
-  Efektler (altın, para, fişek, alkış, "hey") dosyasız, tarayıcıda üretilir.
+  halay-muzik.mp3  background music, looped (without it, davul and zurna are generated in the browser)
+                   Source: "Turkish music on wedding 140906_01.wav" by klankbeeld,
+                   https://freesound.org/people/klankbeeld/sounds/246334/ - licence CC BY 4.0.
+                   Credit is required: put "Müzik: klankbeeld · freesound.org (CC BY 4.0)" in the stream description or profile.
+                   If you replace it, make sure the licence of the new track allows live streaming.
+  Effects (gold, money, fireworks, applause, "hey") are generated in the browser, no files needed.
 
 Yayla Horonu (horon):
-  horon-muzik.mp3  arka plan müziği (döngüde çalar, horonun hızına göre hızlanır)
-                   Kaynak: Rizeli Sadık (Sadık Aynacı) - "Erkek Kadın Oyun Havası", kemençe,
-                   https://archive.org/details/RizeliSadik-ErkekKadinOyunHavasi — kamu malı (public domain).
-                   Yoksa ayak vuruşu + el çırpma çalar. İstediğin horonla aynı adla değiştirebilirsin.
-  Efektler (kemençe nağmesi, tulum, hamsi, fişek, "hoppa") dosyasız, tarayıcıda üretilir.
+  horon-muzik.mp3  background music, looped, speeds up with the dance
+                   Source: Rizeli Sadık (Sadık Aynacı) - "Erkek Kadın Oyun Havası", kemençe,
+                   https://archive.org/details/RizeliSadik-ErkekKadinOyunHavasi - public domain.
+                   Without it, foot stomps and claps are played. Any other horon works under the same file name.
+  Effects (kemençe phrase, tulum, anchovies, fireworks, "hoppa") are generated in the browser, no files needed.
